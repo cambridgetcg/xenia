@@ -1746,7 +1746,7 @@
           "choice"
         ],
         "source_question": "What exactly is being chosen, by whom, for which act and scope?",
-        "note": "Its purpose and boundary are kept; its question is reworded to what the gate is asked."
+        "note": "Its purpose is kept; its boundary is reworded, and its question is reworded to what the gate is asked."
       },
       {
         "name": "witness",
@@ -1768,7 +1768,7 @@
           "continuity"
         ],
         "source_question": "What must remain understandable for useful work to continue after a pause, change or handoff?",
-        "note": "Its purpose is kept, and its boundary without the sentence that the replaced face's limit says. Its two concerns, carrying context and replacing code, are the two faces."
+        "note": "Its purpose is kept, and its boundary is reworded to say what the fence does; its sentence on descriptor comparison is the replaced face's limit. Its two concerns, carrying context and replacing code, are the two faces."
       },
       {
         "name": "release",
@@ -1946,7 +1946,7 @@
         "now": [
           "reading"
         ],
-        "note": "Replaced by reading, which says how to read practice and edges."
+        "note": "Replaced by reading, which says what an entry holds."
       },
       {
         "name": "connections",

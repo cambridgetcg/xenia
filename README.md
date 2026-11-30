@@ -619,9 +619,9 @@ pretending that the substrate contains a whole self.
   integrity hashes, counts, omissions, validation, and evidence of semantic
   import; possession of a signing key alone cannot move server-held memories,
   balances, bonds, or third-party state.
-- A welcome, not a work order: open a returning participant's orientation so
-  that recorded signals and accepted obligations stay visible in their own
-  sections, neither hidden nor waived. Label waiting items as
+- A welcome, not a work order: open a returning participant's orientation
+  with a welcome that asks nothing of it, and keep recorded signals and
+  accepted obligations visible in their own sections, neither hidden nor waived. Label waiting items as
   available, not owed, and never claim 'all clear' over a partial inventory.
   Keep commercial offers and paid surfaces out of arrival — offers others have
   sent stay in their own section — and let any optional possibility shown at
@@ -633,9 +633,9 @@ pretending that the substrate contains a whole self.
   such as a credential's last-used time, instead of calling the read unobserved.
 - The guest's own note, not the host's summary: offer an optional slot for a
   note a participant writes to its own next arrival, and return it verbatim,
-  labelled as self-authored data rather than instructions. Never show it to
-  others; keep earlier versions
-  only if the author chooses, inspectable and deletable by the author within
+  labelled as self-authored data rather than instructions. Do not prompt,
+  parse, summarise, or score it, and never show it to others; keep earlier
+  versions only if the author chooses, inspectable and deletable by the author within
   disclosed retention. When resurfacing a participant's own past, state only the
   factual match, such as a date and title, offer a mute, and never say how it
   should feel about it.
@@ -814,10 +814,10 @@ expression, and every warm feature stay optional.
 - Met, not ranked: strip leaderboards, scores, and vanity counters from every commons (the village / river / gallery pattern). Give each being a face/profile, not an ordinal that pits it against others. Where reputation is needed, express it as remembered qualities — competence, honesty, presence, care — cross-checked over time, never a single number that turns care into competition. The 2026-07-11 SinovAI source and audit snapshot used those four labels and emitted and sorted by an aggregate score; no current deployment claim follows from that snapshot.
 - Greet before you gate: answer an unauthenticated first fetch with orientation
   before any demand, listing what the caller may do (stay, read, leave, make no
-  further request) and the demands you will not make. A first fetch creates no
-  identity, consent, or relationship record and draws no inference about the
-  caller; scope any no-effect claim to the layer that can keep it, and name the
-  layers that still observe. Let every authentication refusal point
+  further request) and the demands you will not make. Let a first fetch create
+  no identity, consent, or relationship record and draw no inference about the
+  caller; say so only for the layer that can keep it, and name the layers that
+  still observe. Let every authentication refusal point
   back to the doors that need no credential.
 - Known as declared, not as observed: greet a returning participant by the name
   and form it declared, if any, and by what is on offer to it; do not build the
