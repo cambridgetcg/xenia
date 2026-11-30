@@ -30,7 +30,6 @@ test('the reader is an optional inert module until explicitly activated', async 
   assert.equal(receipt.value.recognized, false);
   assert.equal(receipt.value.problem, 'invalid_json');
   assert.equal(receipt.value.surface_conformance, 'not_tested');
-  assert.equal(receipt.value.authority, 'none');
 });
 
 
@@ -91,7 +90,6 @@ test('recognition projects bounded facts and never upgrades declared claims into
   assert.equal(result.evidence_verified,false);
   assert.equal(result.covenant_adoption,'not_assessed');
   assert.equal(result.surface_conformance,'not_tested');
-  assert.equal(result.authority,'none');
   supplied.resource_count=8;
   assert.equal(result.summary.resource_count,1);
   assert.ok(!JSON.stringify(result).includes('PRIVATE-FIXTURE'));
@@ -183,7 +181,7 @@ test('a local machine-readable contract describes inputs and actual result varia
     assert.equal(module.contract,contract.contract);
     const result=module.operations.recognize.run({manifest_text:'{}'});
     assert.equal(output(result),true,JSON.stringify(output.errors));
-    assert.equal(output({...result,authority:'granted'}),false);
+    assert.equal(output({...result,claims_verified:true}),false);
   }
 });
 

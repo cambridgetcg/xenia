@@ -161,7 +161,7 @@ test('the first line is session_start: bounded, every module registered, nothing
   assert.deepEqual(row.operations.find(op=>op.id==='read'),{id:'read',effects:['local-read'],allowed:false});
   // The gate: default-deny, an empty list, fixed.
   assert.equal(start.gate.default,'deny');assert.deepEqual(start.gate.allow,[]);assert.equal(start.gate.fixed,true);
-  assert.match(start.gate.note,/grants nothing/);
+  assert.match(start.gate.note,/no request changes it/);
   // Requests: one form per method, with its fields, an example this session accepts, and what it changes.
   assert.deepEqual(Object.keys(start.requests),['inspect','activate','invoke','pause','resume','retire']);
   assert.deepEqual(Object.keys(start.requests),REQUEST_METHODS);

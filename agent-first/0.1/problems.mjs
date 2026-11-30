@@ -130,7 +130,6 @@ export const REPORT_ROUTE=frozen({
     {id:'hand_over',what:'Giving the note to whoever the writer answers to, if anyone.',needs:'nothing from this repository'},
     {id:'stays',what:'Otherwise the note stays where it was written.'},
   ],
-  reply:'None is asked for, and none is promised.',
 });
 
 // The flags each `door` operation takes; checkArgv and door.mjs both read this.
@@ -199,7 +198,7 @@ export function checkRequest(request,needs=[]){
 }
 
 export const COMMANDS={
-  arrive:{usage:'arrive',summary:'Read one bounded orientation document. Expects no reply; activates nothing.',probe:['arrive']},
+  arrive:{usage:'arrive',summary:'Read one bounded orientation document; activates nothing.',probe:['arrive']},
   help:{usage:'help [command]',summary:'Show this help, or the usage of one command. Words after the command name are not read: `help door plan` gives the usage of `door`, which covers each of its operations.',probe:['help']},
   motifs:{usage:'motifs [motif-id]',summary:'Read the motif index, or one entry with the edges, commands, modules and studies that touch it. Each is at most 8192 bytes.',probe:['motifs'],
     rules:['The index gives each entry\'s id, place, title and question, what boundary, limit and not_covered mean, the edges and their kinds, the studies, the path line, and the ids of the earlier kit map that are not ids now, with their status and where each went. It is at most 8192 bytes. The whole map, every field, is the file agent-first/0.1/motifs.json.',
@@ -258,7 +257,7 @@ export const COMMANDS={
       'The notebook does not require this form. The labels that answer its eight bullets are reported as found, empty or not_found_by_label, and never change the exit.',
       'The file for `feedback check` must be a regular file, not a symbolic link, at most 1 MiB, valid UTF-8 with no byte-order mark. It is read line by line, not parsed as Markdown. An HTML comment is not read as content. A `<!--` begins one when it closes on its own line; when it is at the start of a line and closes on a later one; or when it closes on a later line before any blank line, heading, list item or code fence. Any other `<!--` is read as text, and nothing in a fenced code block is a comment.',
       'Warnings give a kind and a line number, never the text: a few fixed patterns that look like a credential or a local path, on the first 2,000 characters of each line, and five kinds about how the file was read. They do not change the exit, and finding none is not a finding that there are none.',
-      'Where a report can go is printed as `route` by both commands and as `report` by `arrive`: a pull request, an issue, handing the note over, or nowhere. There is no endpoint, and no reply is promised.']},
+      'Where a report can go is printed as `route` by both commands and as `report` by `arrive`: a pull request, an issue, handing the note over, or nowhere. There is no endpoint, and no command in this kit sends a report.']},
   'starter-smoke':{usage:'starter-smoke --package <reviewed-package-dir> --dir <new-notes-dir>',
     summary:'Run the pinned provider smoke check on a new notes root.',probe:['help','starter-smoke']},
 };

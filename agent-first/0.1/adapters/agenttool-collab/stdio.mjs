@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// Minimal local JSON-RPC stdio port, not a general MCP client or permission grant.
+// Minimal local JSON-RPC stdio port, not a general MCP client.
 //
 // Origin: modules/0.1/adapters/agenttool-collab/stdio.mjs of this project's
 // other lineage, kept at origin/hermes/agent-first-modules (beed37a) and, with

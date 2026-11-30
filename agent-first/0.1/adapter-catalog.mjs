@@ -24,7 +24,7 @@ const STATIC_META=[
     example:{operation:'handoff',input:{text:'<UTF-8 text to carry>',expectedSha256:'<current handoff sha256 from status>'}}},
   {id:'agenttool.skills-inspector',version:'0.1.0',contract:'agent-first.skills-inspector/0.1',
     title:'Inspect a skill without activating it',source:'agent-first/0.1/adapters/skills-inspector.mjs',
-    description:'Read-only structural inspection via a host-supplied @agenttool/skills. Inspection does not grant permission or establish safety to execute.',
+    description:'Read-only structural inspection via a host-supplied @agenttool/skills. Inspection does not show that a skill is safe to run.',
     bound_by:'A programmatic host. The CLI does not bind it.',
     requires:{provider:'a host-supplied @agenttool/skills module that exports inspectLocalSkills',root:'an absolute directory to inspect',host_gate:'an authorize function that allows local-read'},
     operations:[{id:'inspect',effects:['local-read'],description:'Inspect one host-selected directory; does not install or run discovered skills.'}]},

@@ -4,7 +4,7 @@
 
 [motifs.json](motifs.json) as a page: schema `xenia.agent-first.motif-map/0.1-development`, status `informative-development-map`, license CC-BY-SA-4.0, activation false. Where the two differ, the file is what the door reads; `npm test` runs `node tools/render-motifs.mjs --check`, which compares them. `npm run --silent xenia -- motifs` prints an index of the map, and `motifs <id>` prints one entry with what touches it.
 
-Each entry says where a concern sits in this kit: which files hold it and which tests show its mechanisms. Practice describes what the pieces are built to do; it is not an instruction.
+Each entry says where a concern sits in this kit: which files hold it and which tests show its mechanisms.
 
 ## The path
 
@@ -23,9 +23,9 @@ Ground: standing, rest. Cards, in a reading order that nothing enforces: arrival
 | [choice](#choice) | [witness](#witness) | `then` | A scoped decision names the intended act; its result still needs observation rather than assumption. | none |
 | [witness](#witness) | [continuity](#continuity) | `then` | Bounded evidence and corrections let later work pick up a thread without rewriting its origin. | none |
 | [continuity](#continuity) | [release](#release) | `then` | A continuation record can also say how work can pause or end without losing its meaning. | none |
-| [witness](#witness) | [choice](#choice) | `back` | New evidence can change a decision, but cannot itself grant permission or stand in for consent. | [`tests/agent-first-collab.test.mjs`](../../tests/agent-first-collab.test.mjs): “a refusal by the backend that the card does not list is unknown for a write and latches writes; reads go on” |
+| [witness](#witness) | [choice](#choice) | `back` | New evidence can change a decision: a write whose outcome is unknown latches further writes. | [`tests/agent-first-collab.test.mjs`](../../tests/agent-first-collab.test.mjs): “a refusal by the backend that the card does not list is unknown for a write and latches writes; reads go on” |
 | [continuity](#continuity) | [choice](#choice) | `back` | A replacement, pause or resume while the gate decides sends the decision back. | [`tests/agent-first-runtime.test.mjs`](../../tests/agent-first-runtime.test.mjs): “upgrade or pause/resume invalidates a pending gate instead of silently using its old approval” |
-| [release](#release) | [arrival](#arrival) | `optional-return` | A new process with a new runtime: no module state or admission carries over, and the kit adds no obligation. session_end's left_behind lists what a session's end left; notes and a Collab journal kept on disk can be read again. | [`tests/agent-first-runtime.test.mjs`](../../tests/agent-first-runtime.test.mjs): “retirement closes admission immediately, drains calls, and leaves other modules usable” |
+| [release](#release) | [arrival](#arrival) | `optional-return` | A new process with a new runtime: no module state or admission carries over. session_end's left_behind lists what a session's end left; notes and a Collab journal kept on disk can be read again. | [`tests/agent-first-runtime.test.mjs`](../../tests/agent-first-runtime.test.mjs): “retirement closes admission immediately, drains calls, and leaves other modules usable” |
 
 ## Fields
 
@@ -54,9 +54,9 @@ Place `ground`: Under every card, in every module state: no edge leads into it o
 - Reading asks no host gate and takes no caller identity: describe takes a module id, and catalog takes nothing.
 - At the door with no provider, no build and an empty PATH: arrive, help, motifs, catalog and explain.
 
-**Boundary:** Standing is not access: reading what a door offers grants no permission to use an operation, and the Covenant draft is not an undertaking. Closing a capability does not withdraw the floor beneath its users.
+**Boundary:** Reading needs no gate; an operation with effects still does. Closing a capability does not withdraw the floor beneath its users.
 
-**Limit:** A helper, declaration or passing checker does not establish practice, authority, consent or whole-framework conformance.
+**Limit:** The floor covers reading through describe, catalog and the door's own commands; an operation that declares effects is still gated.
 
 **Sources:**
 
@@ -93,7 +93,7 @@ Place `ground`: Under every card, in every module state: no edge leads into it o
 - A floor at a hosted door: these reads are of this kit, run on one device.
 - Whether a host built on the runtime shows describe and catalog: the runtime offers them, and a host can leave them out.
 
-**From earlier text:** `title` reworded, from `kit-map#/motifs/0/name`; `question` verbatim, from `kit-map#/motifs/0/question`; `holds_in` reworded, from `kit-map#/motifs/0/practice`; `boundary` extended, from `kit-map#/connections/5/meaning`; `limit` verbatim, from `kit-map#/motifs/0/limit`. A field not named here is new.
+**From earlier text:** `title` reworded, from `kit-map#/motifs/0/name`; `question` verbatim, from `kit-map#/motifs/0/question`; `holds_in` reworded, from `kit-map#/motifs/0/practice`; `boundary` extended, from `kit-map#/connections/5/meaning`. A field not named here is new.
 
 **What touches it**, from the tables below:
 
@@ -184,7 +184,7 @@ Place `card`: One piece of the path, in reading order from arrival to release.
 
 **Practice:** `arrive` prints one bounded document that expects no reply and gives each command as an argv. `help`, `motifs`, `catalog` and `explain` read without activating anything. A failure at the door carries a problem that is terminal or names at least one command to run next.
 
-**Boundary:** An orientation document or a list of commands is not an account grant, proof of readiness, consent or an obligation to participate.
+**Boundary:** `arrive` prints one document; it activates nothing and sends nothing.
 
 **Limit:** It describes this checkout as it is, and does not establish that a listed command works in a given environment.
 
@@ -324,7 +324,7 @@ Place `card`: One piece of the path, in reading order from arrival to release.
 
 **Practice:** An operation that declares effects runs only when the host gate answers exactly true for one frozen request: the module, its revision, the operation, its effects and the input snapshot. The handler is given that same snapshot. Any other answer is POLICY_BLOCKED, and nothing starts. A schema on the card is checked before the gate is asked. In a session the gate is default-deny, and the --allow list is fixed at the start.
 
-**Boundary:** A positive callback is a technical decision, not proof that its author holds real-world authority. Rights, credentials, a signature, presence and another party's consent remain separate.
+**Boundary:** A positive callback is a technical decision; the kit does not check who its author is.
 
 **Limit:** The gate is a function the host supplies; this kit does not know who answers it or why. POLICY_BLOCKED is admission, not a person's refusal. `invoke` has no gate, so it refuses an operation that declares effects as HOST_GATE_REQUIRED.
 
@@ -365,7 +365,7 @@ Place `card`: One piece of the path, in reading order from arrival to release.
 
 - Withdrawing an approval already given: once the gate has answered true and the handler has started, nothing here takes it back.
 
-**From earlier text:** `title` reworded, from `other-atlas#/motifs/2/title`; `question` reworded, from `other-atlas#/motifs/2/question`; `purpose` verbatim, from `other-atlas#/motifs/2/purpose`; `boundary` verbatim, from `other-atlas#/motifs/2/boundary`. A field not named here is new.
+**From earlier text:** `title` reworded, from `other-atlas#/motifs/2/title`; `question` reworded, from `other-atlas#/motifs/2/question`; `purpose` verbatim, from `other-atlas#/motifs/2/purpose`; `boundary` reworded, from `other-atlas#/motifs/2/boundary`. A field not named here is new.
 
 **What touches it**, from the tables below:
 
@@ -493,7 +493,7 @@ Place `card`: One piece of the path, in reading order from arrival to release.
 - [`tests/agent-first-runtime.test.mjs`](../../tests/agent-first-runtime.test.mjs): “compatible upgrades require the current revision and preserve earlier result attribution”. Invariant: an upgrade needs the current revision; earlier results keep their version. In a default `npm test` run.
 - [`tests/agent-first-runtime.test.mjs`](../../tests/agent-first-runtime.test.mjs): “upgrade or pause/resume invalidates a pending gate instead of silently using its old approval”. Invariant: an upgrade, pause or resume while the gate decides fences the decision. In a default `npm test` run.
 
-**Boundary:** Preserved context is not identity, inherited credentials or renewed consent.
+**Boundary:** An upgrade, pause or resume fences a pending gate decision; an old approval is not reused.
 
 **On change:** The pin changes only by an edit of agenttool.lock.json; no newer release is looked up.
 
@@ -817,9 +817,9 @@ Revisions read: `0f73c10` is `0f73c108b28608103b27693ccaa37c303c523c81`; `beed37
 | `kit-plan` | `Exit without erasure` | `renamed` | [release](#release) | `.hermes/plans/2026-10-09_175749-agent-first.md@0f73c10#motifs-made-executable` | Retirement closes admission, drains calls and keeps the notes. |
 | `other-atlas` | `arrival` | `kept` | [arrival](#arrival) | `modules/0.1/motifs.json@beed37a#/motifs/0/id` | Its purpose is kept; its question and boundary are reworded. Earlier question: “Can a stranger find out where they are before being asked to act?” |
 | `other-atlas` | `legibility` | `kept` | [legibility](#legibility) | `modules/0.1/motifs.json@beed37a#/motifs/1/id` | The id is kept; the card is the kit's, with the kit's question. Earlier question: “Can the caller understand the offered meaning without reverse-engineering the presentation?” |
-| `other-atlas` | `choice` | `kept` | [choice](#choice) | `modules/0.1/motifs.json@beed37a#/motifs/2/id` | Its purpose and boundary are kept; its question is reworded to what the gate is asked. Earlier question: “What exactly is being chosen, by whom, for which act and scope?” |
+| `other-atlas` | `choice` | `kept` | [choice](#choice) | `modules/0.1/motifs.json@beed37a#/motifs/2/id` | Its purpose is kept; its boundary is reworded, and its question is reworded to what the gate is asked. Earlier question: “What exactly is being chosen, by whom, for which act and scope?” |
 | `other-atlas` | `witness` | `kept` | [witness](#witness) | `modules/0.1/motifs.json@beed37a#/motifs/3/id` | The id is kept. The card keeps the kit's question, the one bounded-work asked; this was the other atlas's. Earlier question: “What was actually observed or checked, and what still does not follow from it?” |
-| `other-atlas` | `continuity` | `kept` | [continuity](#continuity) | `modules/0.1/motifs.json@beed37a#/motifs/4/id` | Its purpose is kept, and its boundary without the sentence that the replaced face's limit says. Its two concerns, carrying context and replacing code, are the two faces. Earlier question: “What must remain understandable for useful work to continue after a pause, change or handoff?” |
+| `other-atlas` | `continuity` | `kept` | [continuity](#continuity) | `modules/0.1/motifs.json@beed37a#/motifs/4/id` | Its purpose is kept, and its boundary is reworded to say what the fence does; its sentence on descriptor comparison is the replaced face's limit. Its two concerns, carrying context and replacing code, are the two faces. Earlier question: “What must remain understandable for useful work to continue after a pause, change or handoff?” |
 | `other-atlas` | `release` | `split` | [release](#release), [rest](#rest) | `modules/0.1/motifs.json@beed37a#/motifs/5/id` | Stopping a capability is release. Stopping as a caller, with nothing owed, is rest, on the ground. Earlier question: “Can this capability stop without trapping its caller, erasing the record or fabricating completion?” |
 | `other-atlas` | `repair` | `kept` | [repair](#repair) | `modules/0.1/motifs.json@beed37a#/repair` | Only its place, crossing the map, and its name were taken. What the sentence asked for, such as correcting disclosures and stopping an affected action without collective or unrelated penalties, is not in the entry, which covers a wrong step at this door. |
 
@@ -839,7 +839,7 @@ Revisions read: `0f73c10` is `0f73c108b28608103b27693ccaa37c303c523c81`; `beed37
 | `other-atlas` | `witness→continuity` | `kept` | `witness→continuity` | `modules/0.1/motifs.json@beed37a#/connections/3` | Kept as a then edge; the meaning is word for word. |
 | `other-atlas` | `continuity→release` | `kept` | `continuity→release` | `modules/0.1/motifs.json@beed37a#/connections/4` | Kept as a then edge; the meaning is reworded: its modal verb is now can. |
 | `other-atlas` | `release→arrival` | `kept` | `release→arrival` | `modules/0.1/motifs.json@beed37a#/connections/5` | Kept as the one optional-return edge; its meaning is new. It says what does not carry over, and what a session's end can leave on disk to be read again. |
-| `other-atlas` | `witness→choice` | `kept` | `witness→choice` | `modules/0.1/motifs.json@beed37a#/connections/6` | Kept as a back edge; the meaning is word for word, and it names a test. |
+| `other-atlas` | `witness→choice` | `kept` | `witness→choice` | `modules/0.1/motifs.json@beed37a#/connections/6` | Kept as a back edge; the meaning is reworded: it now says what the named test shows. It names a test. |
 | `kit-studies` | `connects_to` | `other-id-space` | none | `agent-first/0.1/motif-studies.mjs@0f73c10#listStudies` | The studies' links join studies to studies. They stay in motif-studies.mjs and are not edges of this map. |
 
 ### Earlier fields
@@ -847,7 +847,7 @@ Revisions read: `0f73c10` is `0f73c108b28608103b27693ccaa37c303c523c81`; `beed37
 | Vocabulary | Name | Status | Now | Source | Note |
 |---|---|---|---|---|---|
 | `kit-map` | `name` | `renamed` | `title` | `agent-first/0.1/motifs.json@0f73c10#/motifs/0/name` | Each card's name is now its title. |
-| `kit-map` | `understanding` | `renamed` | `reading` | `agent-first/0.1/motifs.json@0f73c10#/understanding` | Replaced by reading, which says how to read practice and edges. |
+| `kit-map` | `understanding` | `renamed` | `reading` | `agent-first/0.1/motifs.json@0f73c10#/understanding` | Replaced by reading, which says what an entry holds. |
 | `kit-map` | `connections` | `renamed` | `edges` | `agent-first/0.1/motifs.json@0f73c10#/connections` | Each edge now has a kind, and a back or return edge names a test. |
 | `other-atlas` | `understanding` | `renamed` | `reading` | `modules/0.1/motifs.json@beed37a#/understanding` | Replaced by reading; this map makes no claim about inner experience either. |
 | `other-atlas` | `verification_boundary` | `renamed` | `not_established` | `modules/0.1/motifs.json@beed37a#/verification_boundary` | What a passing check does not show is in not_established. |

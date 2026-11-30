@@ -835,7 +835,7 @@ test('the route is one constant: the same in arrive and in both feedback outputs
   assert.match(issue.needs,/GitHub account/);assert.match(issue.note,/not a notebook entry/);
   assert.match(hand.what,/whoever the writer answers to, if anyone/);
   assert.match(stays.what,/stays where it was written/);
-  assert.match(route.note,/no endpoint/);assert.match(route.reply,/none is promised/);
+  assert.match(route.note,/no endpoint/);
   // The repository named is the one package.json names.
   const pkg=JSON.parse(fs.readFileSync(path.join(repo,'package.json'),'utf8'));
   assert.equal(`${REPOSITORY}/issues`,pkg.bugs.url);assert.equal(`git+${REPOSITORY}.git`,pkg.repository.url);
@@ -873,7 +873,7 @@ test('help, arrive, the kit README and CONTRIBUTING describe the two commands th
   assert.ok(start>0,'CONTRIBUTING has the section');
   const section=contributing.slice(start+1,contributing.indexOf('\n## ',start+1)).replace(/\s+/g,' ');
   for(const pattern of [/AGENT-FEEDBACK\.md/,/pull request/,/GitHub account/,/fork/,/maintainer/,/not a notebook entry/,/whoever you answer to, if anyone/,/stays where it was written/,
-    /no endpoint/,/none is promised/,/source checkout/,/not in the published npm package/,/feedback new/,/feedback check --input/,/optional/,/does not require/])assert.match(section,pattern);
+    /no endpoint/,/source checkout/,/not in the published npm package/,/feedback new/,/feedback check --input/,/optional/,/does not require/])assert.match(section,pattern);
   assert.ok(section.includes(`${REPOSITORY}/issues`));
 });
 

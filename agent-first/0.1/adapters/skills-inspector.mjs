@@ -28,8 +28,8 @@ const reportPolicyKeys = [
   'configMutation', 'credentialLookup', 'hostedApiCalls',
 ];
 
-// A compatibility fence, not a replacement for the provider's full schema,
-// proof of its implementation behavior, or permission to execute a skill.
+// A compatibility fence, not a replacement for the provider's full schema
+// or proof of its implementation behavior.
 function snapshotReport(value, providerVersion) {
   let report;
   try { report = structuredClone(value); }
@@ -77,7 +77,7 @@ export function createSkillsInspectorModule(options) {
     contract: 'agent-first.skills-inspector/0.1',
     title: 'Inspect a skill without activating it',
     motif: 'legibility',
-    description: `Read-only structural inspection via a host-supplied @agenttool/skills ${providerVersion}. Inspection does not grant permission or establish safety to execute.`,
+    description: `Read-only structural inspection via a host-supplied @agenttool/skills ${providerVersion}. Inspection does not show that a skill is safe to run.`,
     operations: {
       inspect: {
         description: 'Inspect one host-selected directory, never widen a file target. Does not install or run discovered skills.',

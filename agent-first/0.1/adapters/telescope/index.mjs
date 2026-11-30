@@ -4,7 +4,7 @@ export const MAX_MANIFEST_BYTES = 65_536;
 
 const NON_CLAIMS = Object.freeze({
   surface_conformance: 'not_tested', claims_verified: false, evidence_verified: false,
-  covenant_adoption: 'not_assessed', authority: 'none',
+  covenant_adoption: 'not_assessed',
 });
 const COUNTS = Object.freeze([
   'resource_count', 'html_resource_count', 'declared_claim_count',

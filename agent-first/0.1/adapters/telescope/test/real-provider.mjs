@@ -36,7 +36,6 @@ const onlyADeclaration=await host.invoke(definition.id,'recognize',{manifest_tex
 assert.equal(onlyADeclaration.value.summary.declared_attested_claim_count,1);
 assert.equal(onlyADeclaration.value.summary.declared_pass_claim_count,1);
 assert.equal(onlyADeclaration.value.evidence_verified,false);
-assert.equal(onlyADeclaration.value.authority,'none');
 const retired=host.retire(definition.id);
 await assert.rejects(host.invoke(definition.id,'recognize',{manifest_text:text}),{code:'MODULE_RETIRED'});
 assert.equal(generated.value.recognized,true);
@@ -45,5 +44,5 @@ console.log(JSON.stringify({
   generated_manifest:generated.value,published_example:publishedExample.value,
   declaration_did_not_become_proof:onlyADeclaration.value,
   retired:retired.state,new_invocation_blocked:true,
-  not_established:['live service conformance','claim truth','identity','consent','authority','published package equivalence'],
+  not_established:['live service conformance','claim truth','published package equivalence'],
 },null,2));

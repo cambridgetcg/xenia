@@ -160,8 +160,8 @@ test('each place has its entries in order: ground, the cards in path order, and 
   assert.equal(map.motifs.length,9);assert.equal(ids.size,9);
   assert.deepEqual(Object.keys(map.places),['ground','card','crossing']);
   for(const text of Object.values(map.places))assert.ok(typeof text==='string'&&text.length>20);
-  // The reading says how to read practice; that a then edge is a reading order is said by the then kind and the path line.
-  assert.match(map.reading,/not an instruction/);assert.doesNotMatch(map.reading,/reading order/);
+  // The reading says what an entry holds; that a then edge is a reading order is said by the then kind and the path line.
+  assert.match(map.reading,/which files hold it and which tests show its mechanisms/);assert.doesNotMatch(map.reading,/reading order/);
 });
 
 test('each place has its exact keys, and continuity keeps practice, limit, implementation and checks in its two faces',()=>{
@@ -269,11 +269,7 @@ test('each back edge points to an earlier card and names a test that is there',(
     assert.deepEqual(Object.keys(edge.shown_by),['path','test']);
     assert.ok(testsIn(edge.shown_by.path).has(edge.shown_by.test),edge.shown_by.test);
   }
-  // The other atlas's sentence, word for word, where git has that revision.
-  if(hasCommit(OTHER)){
-    const theirs=JSON.parse(showAt(OTHER,'modules/0.1/motifs.json')).connections.find(edge=>edge.from==='witness'&&edge.to==='choice');
-    assert.equal(back[0].meaning,theirs.meaning);
-  }
+  assert.match(back[0].meaning,/^New evidence can change a decision/);
 });
 
 test('release leaves only by the optional return to arrival, and ground and crossing entries have no edges',()=>{
@@ -282,9 +278,9 @@ test('release leaves only by the optional return to arrival, and ground and cros
   assert.deepEqual([out[0].to,out[0].kind],['arrival','optional-return']);
   assert.equal(map.edges.filter(edge=>edge.kind==='optional-return').length,1);
   // What does not carry over, and what can: a Collab end can leave a claim it made, which is not the kit's to call
-  // ended, so the edge says the kit adds no obligation and points to left_behind instead of saying none carries over.
+  // ended, so the edge points to left_behind instead of saying none carries over.
   const meaning=out[0].meaning;
-  assert.match(meaning,/^A new process with a new runtime: no module state or admission carries over, and the kit adds no obligation\./);
+  assert.match(meaning,/^A new process with a new runtime: no module state or admission carries over\./);
   assert.match(meaning,/session_end's left_behind/);assert.match(meaning,/notes and a Collab journal kept on disk can be read again/);
   assert.doesNotMatch(meaning,/obligation carries over|caller chooses/);
   const collab=read('agent-first/0.1/adapters/agenttool-collab/index.mjs');
@@ -294,9 +290,10 @@ test('release leaves only by the optional return to arrival, and ground and cros
     assert.equal(map.edges.some(edge=>edge.from===entry.id||edge.to===entry.id),false,`${entry.id} has no edge`);
 });
 
-test('the six old limits are held, word for word, inside the entries they went to',t=>{
+test('five of the six old limits are held, word for word, inside the entries they went to',t=>{
   const claims=map.motifs.flatMap(entry=>Object.entries(entry.from??{}).map(([field,claim])=>({entry,field,...claim})));
-  for(let index=0;index<6;index++){
+  // Old limit 0 was reworded away: standing's limit now says what the floor covers.
+  for(let index=1;index<6;index++){
     const claim=claims.find(item=>item.source===`kit-map#/motifs/${index}/limit`);
     assert.ok(claim,`the old limit ${index} has a from claim`);
     assert.ok(['verbatim','extended'].includes(claim.as),`old limit ${index} is ${claim.as}`);
@@ -326,8 +323,7 @@ test('each from claim matches its source byte for byte where git has the revisio
 });
 
 test('practice says what the pieces do: no sentence of it gives an instruction from the listed verbs',()=>{
-  // A card can be read without the index, whose reading says that practice is not an instruction; so practice is
-  // written as what the code does. A word list finds the listed verbs only.
+  // A card can be read without the index, so practice is written as what the code does. A word list finds the listed verbs only.
   const IMPERATIVE=/(^|[.;:] )(Describe|Reuse|Keep|Use|Capture|Require|Close|Remove|Make|Let|Do not|do not|Fence)\b/;
   const practices=map.motifs.flatMap(entry=>[entry.practice,...facesOf(entry).map(face=>face.practice)]).filter(text=>typeof text==='string');
   assert.equal(practices.length,7);

@@ -65,9 +65,6 @@
       },
       "covenant_adoption": {
         "const": "not_assessed"
-      },
-      "authority": {
-        "const": "none"
       }
     },
     "$defs": {
@@ -162,8 +159,7 @@
       "surface_conformance",
       "claims_verified",
       "evidence_verified",
-      "covenant_adoption",
-      "authority"
+      "covenant_adoption"
     ],
     "allOf": [
       {

@@ -81,7 +81,7 @@ const LATE=Symbol('late');
 const BINDING_KEYS=Object.freeze(['module','look','close','deadlines','at_end','bound_to']);
 
 const WHAT='One process that reads requests as JSON lines on its input and answers each with one JSON line on its output, in input order, one request at a time. This is the first line. Starting activated nothing, called nothing and changed nothing.';
-const GATE_NOTE='`allowed` says what this session\'s gate will do with an operation, and grants nothing. An operation that declares no effects is not gated. One that declares effects runs only when the allow list names it. The list was set when the session started, and no request changes it.';
+const GATE_NOTE='`allowed` says what this session\'s gate will do with an operation. An operation that declares no effects is not gated. One that declares effects runs only when the allow list names it. The list was set when the session started, and no request changes it.';
 // Added to the gate note only when a module of the session states an `at_end`.
 const AT_END_NOTE=' `at_end` on a module is what its binding says it may write when the session ends. The gate is not asked for those writes, and the session does not check them.';
 const CHANGES=Object.freeze({

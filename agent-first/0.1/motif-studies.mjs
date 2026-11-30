@@ -29,7 +29,7 @@ const cards = [
     gives: 'A selected representation, or an explicit not-acceptable result.',
     sources: [{ path: 'src/surface-0.1.ts', symbol: 'negotiateSurfaceResource' }, { path: 'README.md', symbol: 'Legibility & Content Negotiation' }],
     connects_to: [{ id: 'recovery', carries: 'the resource whose requested representation is unavailable' }],
-    not_established: ['the visitor’s identity or kind', 'general semantic equivalence', 'permission to act'],
+    not_established: ['general semantic equivalence'],
   },
   {
     id: 'recovery', title: 'An error can orient',
@@ -42,7 +42,7 @@ const cards = [
     gives: 'A discover/representation proposal, not an authorization or automatic retry.',
     sources: [{ path: 'src/surface-0.1.ts', symbol: 'createSurfaceRouteNotFoundProblem' }, { path: 'src/surface-0.1.ts', symbol: 'createSurfaceNotAcceptableProblem' }, { path: 'CONTRIBUTING.md', symbol: 'Error path' }],
     connects_to: [{ id: 'arrival', carries: 'a proposed discovery location' }, { id: 'representation', carries: 'a proposed supported form' }, { id: 'ending', carries: 'the distinction between recoverable and terminal' }],
-    not_established: ['consent', 'safe automatic replay', 'the truth of a linked page'],
+    not_established: ['safe automatic replay', 'the truth of a linked page'],
   },
   {
     id: 'ending', title: 'An ending can be complete',
@@ -89,7 +89,7 @@ const roomUrl = `${origin}/room`;
 const manifestUrl = `${origin}/.well-known/agent.json`;
 const message = 'You may arrive, ask, or leave.';
 const limits = [
-  'hosted-service conformance', 'identity or authority', 'consent',
+  'hosted-service conformance',
   'a real participant’s choice', 'network behavior or retention',
 ];
 
@@ -239,7 +239,7 @@ export async function composeJourney() {
       { id: 'clear-ending', study: 'ending', output: ending },
     ],
     connections: [
-      { from: 'wrong-door', to: 'arrival', kind: 'dataflow', carries: discovery, meaning: 'Guidance names the discovery value; it does not authorize an action.' },
+      { from: 'wrong-door', to: 'arrival', kind: 'dataflow', carries: discovery, meaning: 'Guidance names the discovery value; the study keeps it as data and follows nothing.' },
       { from: 'arrival', to: 'unsupported-shape', kind: 'dataflow', carries: resource, meaning: 'The declared resource supplies the actual negotiation input.' },
       { from: 'unsupported-shape', to: 'recovered-json', kind: 'dataflow', carries: proposal, meaning: 'An offered form supplies the next local fixture input, not an automatic network retry.' },
       { from: 'recovered-json', to: 'alternate-html', kind: 'comparison', meaning: 'One authored message remains in two forms; this is not a general semantic-equivalence proof.' },

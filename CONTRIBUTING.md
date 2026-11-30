@@ -40,7 +40,7 @@ report can go these ways:
 - Otherwise the note stays where it was written.
 
 There is no endpoint to post to, and nothing in this repository sends a report
-for you. No reply is asked for, and none is promised.
+for you.
 
 A source checkout has two offline commands for the form of an entry. They are
 optional, and they are not in the published npm package:
