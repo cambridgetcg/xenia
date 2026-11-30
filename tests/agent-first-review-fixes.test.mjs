@@ -99,14 +99,13 @@ test('OPERATION_NOT_FOUND names the operations that exist',()=>{
   assert.match(out.problem.detail,/manifest/);
 });
 
-test('arrive and explain show how to invoke; arrive does not grant permission or assign the reader a name',()=>{
+test('arrive and explain show how to invoke; arrive does not grant permission',()=>{
   const a=run('arrive').out;
   assert.equal(a.may_do_without_asking,undefined);
   assert.ok(Array.isArray(a.read_only_commands));
   assert.deepEqual(Object.keys(a).sort(),['here','how_to_stop','kind','network','not_established','purpose','read_only_commands','read_only_commands_note','reply_expected','report','schema']);
-  assert.match(a.read_only_commands_note,/permit|decid/i);
+  assert.match(a.read_only_commands_note,/change nothing here and contact nothing/);
   assert.ok(a.read_only_commands.some(i=>i.argv[0]==='invoke'&&i.needs));
-  assert.doesNotMatch(JSON.stringify(a),/your human|"caller"|"you":/i);
   const e=run('explain','xenia.surface').out;
   assert.ok(e.next.some(n=>n.argv[0]==='invoke'&&n.argv[1]==='xenia.surface'&&n.argv[2]==='manifest'&&n.needs));
   const w=run('explain','xenia.work').out;

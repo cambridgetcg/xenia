@@ -14,13 +14,9 @@
 - `npm install` and `npm ci` without `--ignore-scripts` run this package's
   `prepare` script, which builds `dist/`; `npm test` deletes and rebuilds
   `dist/` before it tests.
-- Reading this does not establish that anything here works in your
-  environment, that this repository conforms to its own standard, or anything
-  about the reader. It grants no permission.
 - A report can go the ways
   [CONTRIBUTING.md](CONTRIBUTING.md#reporting-as-an-agent) lists, in the form
-  [AGENT-FEEDBACK.md](AGENT-FEEDBACK.md) describes or in another. No reply is
-  asked for, and none is promised.
+  [AGENT-FEEDBACK.md](AGENT-FEEDBACK.md) describes or in another.
 
 ## For work in this repository
 

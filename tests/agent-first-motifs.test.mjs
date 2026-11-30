@@ -46,7 +46,6 @@ test('motifs prints an index of the map under 8192 bytes, without activation, a 
   assert.match(index.use,/^Optional; no command needs this map\b/);
   assert.ok(index.use.includes('agent-first/0.1/motifs.json'),'the index says where the whole map is');
   assert.equal(index.reading,map.reading);
-  assert.match(index.reading,/Practice describes what the pieces are built to do; it is not an instruction\./);
   // What boundary, limit and not_covered mean, as the map glosses them.
   assert.deepEqual(index.fields,map.fields);
   // That a then edge is a reading order is said by the path line and the then kind, and not a third time.

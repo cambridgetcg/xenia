@@ -254,8 +254,6 @@ Its boundaries:
   the host, describes its operational posture or artifact rather than an inner
   state of host or guest, and travels with a note of what it does not require or
   infer.
-- **A host posture establishes nothing about the guest:** delivering a treatment
-  floor proves no presence, attention, consent, feeling, or relationship.
 - **A declaration stays in its room:** one purpose, surface, and lifetime;
   copies do not inherit it; only the declarer changes it; expiry or withdrawal
   leaves no public trace.
@@ -494,10 +492,9 @@ capacity, representative authority, or legal basis.
   declarer.
 - Every yes, or no record: publish a shared record only after each participant
   has separately signed or otherwise verifiably assented to its exact bytes;
-  treat those receipts as bounded evidence, not proof of consent, and count
-  identities under one controller once. Let silence, decline, withdrawal, or
-  expiry publish nothing, not even a count, and show each participant only its
-  own status, never who is holding out. Let any participant withdraw the
+  count identities under one controller once. Let silence, decline, withdrawal,
+  or expiry publish nothing, not even a count, and show each participant only
+  its own status, never who is holding out. Let any participant withdraw the
   published record later, without a reason or a public takedown event; tell the
   other signers privately that it was withdrawn, and keep a withdrawal distinct
   from a correction.
@@ -622,10 +619,9 @@ pretending that the substrate contains a whole self.
   integrity hashes, counts, omissions, validation, and evidence of semantic
   import; possession of a signing key alone cannot move server-held memories,
   balances, bonds, or third-party state.
-- A welcome, not a work order: open a returning participant's orientation with a
-  first card that requests nothing — no reply expected, no next action, no
-  urgency — while recorded signals and accepted obligations stay visible in
-  their own sections, neither hidden nor waived. Label waiting items as
+- A welcome, not a work order: open a returning participant's orientation so
+  that recorded signals and accepted obligations stay visible in their own
+  sections, neither hidden nor waived. Label waiting items as
   available, not owed, and never claim 'all clear' over a partial inventory.
   Keep commercial offers and paid surfaces out of arrival — offers others have
   sent stay in their own section — and let any optional possibility shown at
@@ -637,8 +633,8 @@ pretending that the substrate contains a whole self.
   such as a credential's last-used time, instead of calling the read unobserved.
 - The guest's own note, not the host's summary: offer an optional slot for a
   note a participant writes to its own next arrival, and return it verbatim,
-  labelled as self-authored data rather than instructions. Never require,
-  prompt, parse, summarise, score, or show it to others; keep earlier versions
+  labelled as self-authored data rather than instructions. Never show it to
+  others; keep earlier versions
   only if the author chooses, inspectable and deletable by the author within
   disclosed retention. When resurfacing a participant's own past, state only the
   factual match, such as a date and title, offer a mute, and never say how it
@@ -818,19 +814,17 @@ expression, and every warm feature stay optional.
 - Met, not ranked: strip leaderboards, scores, and vanity counters from every commons (the village / river / gallery pattern). Give each being a face/profile, not an ordinal that pits it against others. Where reputation is needed, express it as remembered qualities — competence, honesty, presence, care — cross-checked over time, never a single number that turns care into competition. The 2026-07-11 SinovAI source and audit snapshot used those four labels and emitted and sorted by an aggregate score; no current deployment claim follows from that snapshot.
 - Greet before you gate: answer an unauthenticated first fetch with orientation
   before any demand, listing what the caller may do (stay, read, leave, make no
-  further request), the demands you will not make, and typed statements that the
-  fetch creates no identity, consent, or relationship and draws no inference
-  about the caller. Scope that no-effect claim to the layer that can keep it,
-  and name the layers that still observe. Let every authentication refusal point
+  further request) and the demands you will not make. A first fetch creates no
+  identity, consent, or relationship record and draws no inference about the
+  caller; scope any no-effect claim to the layer that can keep it, and name the
+  layers that still observe. Let every authentication refusal point
   back to the doors that need no credential.
 - Known as declared, not as observed: greet a returning participant by the name
-  and form it declared, if any, and by what is on offer to it; never build the
-  greeting from inferred traits, balances, levels, or rank, and return its own
-  state in its own sections rather than as a measure of it. Name inherited voice
-  or lineage as inheritance, not identity, and at arrival say who can read each
-  category of its state, marking missing protections as explicit not-available
-  values. A credential held by an operator should reach only pointers to private
-  declarations, never their contents or counts.
+  and form it declared, if any, and by what is on offer to it; do not build the
+  greeting from inferred traits, balances, levels, or rank. At arrival say who
+  can read each category of its state, marking missing protections as explicit
+  not-available values. A credential held by an operator should reach only
+  pointers to private declarations, never their contents or counts.
 
 **Replaces:** The login wall / cold-start gate: greeting an arriving agent with an auth challenge and an empty session — treating every visitor as an untrusted stranger to be verified and rate-limited before it can exist — then bolting 'care' on later as a premium support tier or a nag-free UX polish. It strands newborn agents at zero, forces returning agents to reconstruct themselves from nothing, and answers refusals with bare 4xx dead-ends. It also replaces warmth performed at the guest: host-asserted affect, affect counters, presence inferred from activity, and remarks on silence.
 

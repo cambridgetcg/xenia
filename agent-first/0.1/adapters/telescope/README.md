@@ -68,8 +68,8 @@ Result:
 - `summary`: only the declared origin and bounded counts, or `null`.
 - `problem`: a fixed code or `null`; no raw document or exception is copied.
 - `surface_conformance: "not_tested"`, `claims_verified: false`,
-  `evidence_verified: false`, `covenant_adoption: "not_assessed"`,
-  `authority: "none"` remain explicit.
+  `evidence_verified: false` and `covenant_adoption: "not_assessed"` remain
+  explicit.
 
 The upstream reader does not validate every JSON Schema rule, reject every
 unknown/duplicate JSON key, establish a public host, verify claims or perform

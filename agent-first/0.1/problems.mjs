@@ -130,7 +130,6 @@ export const REPORT_ROUTE=frozen({
     {id:'hand_over',what:'Giving the note to whoever the writer answers to, if anyone.',needs:'nothing from this repository'},
     {id:'stays',what:'Otherwise the note stays where it was written.'},
   ],
-  reply:'None is asked for, and none is promised.',
 });
 
 // The flags each `door` operation takes; checkArgv and door.mjs both read this.
@@ -199,7 +198,7 @@ export function checkRequest(request,needs=[]){
 }
 
 export const COMMANDS={
-  arrive:{usage:'arrive',summary:'Read one bounded orientation document. Expects no reply; activates nothing.',probe:['arrive']},
+  arrive:{usage:'arrive',summary:'Read one bounded orientation document; activates nothing.',probe:['arrive']},
   help:{usage:'help [command]',summary:'Show this help, or the usage of one command. Words after the command name are not read: `help door plan` gives the usage of `door`, which covers each of its operations.',probe:['help']},
   motifs:{usage:'motifs [motif-id]',summary:'Read the motif index, or one entry with the edges, commands, modules and studies that touch it. Each is at most 8192 bytes.',probe:['motifs'],
     rules:['The index gives each entry\'s id, place, title and question, what boundary, limit and not_covered mean, the edges and their kinds, the studies, the path line, and the ids of the earlier kit map that are not ids now, with their status and where each went. It is at most 8192 bytes. The whole map, every field, is the file agent-first/0.1/motifs.json.',

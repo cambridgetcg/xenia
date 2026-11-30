@@ -26,7 +26,7 @@ These names are an interpretation of existing source, not four new normative
 Xenia profiles. Each card names its sources, native mechanism, needs, outputs,
 connections and limits. “Understanding” here is practical legibility: a reader
 can ask what a piece does and how it relates to another, then run a bounded
-example. It is not a claim about an inner state.
+example.
 
 ## One entry point; independently useful pieces
 
@@ -79,8 +79,7 @@ response. No single “coherence” score collapses those different relations.
 
 The `retryable: false` / `terminal: false` combination matters. An unchanged failed
 request need not be automatically repeated, while a different supported request
-can still be proposed. A proposal is not permission and is never a reason to route
-around a denied operation. In this study no advertised URL is fetched at all.
+can still be proposed. In this study no advertised URL is fetched at all.
 
 ## What is real, and what is a fixture
 
@@ -96,15 +95,8 @@ make that routing decision for an application. The existing
 that separate host boundary.
 
 No request is sent, suggested action executed, skill activated, external provider imported,
-account opened, source file changed or participant enrolled by the study. Importing
-Xenia's own code and writing the CLI result to stdout are ordinary program work;
-this is not a claim that the surrounding host records nothing. Results belong to
-the caller, who may save them separately.
-
-The terminal fixture is a software value. It does not claim that a human refused,
-that a module was retired, or that credentials, records or backups were erased.
-Standing rights, technical permissions, representations, runtime lifecycle and
-participant choices remain distinct.
+account opened, source file changed or participant enrolled by the study. Results
+belong to the caller, who may save them separately.
 
 ## Develop, upgrade, or retire a piece
 
@@ -150,5 +142,4 @@ from that fixture leaves the core catalogue working. The existing CLI's arbitrar
 symlink-entry behavior is not changed by this addition.
 
 The normal full repository suite and both generated Covenant checks remain the
-combined gate. Neither passing these checks nor reading this document establishes
-whole-framework practice, identity, authority, consent or a live deployment.
+combined gate.

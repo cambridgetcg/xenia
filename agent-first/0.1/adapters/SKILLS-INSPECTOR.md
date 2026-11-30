@@ -70,7 +70,7 @@ const receipt = await runtime.invoke(definition.id, 'inspect');
 runtime.retire(definition.id);      // admission closes; source files remain
 ```
 
-The example policy is narrow routing, not authentication or proof of consent.
+The example policy is narrow routing, not authentication.
 A real host must retain the root/provider selection it authorized, and may also
 pin the allowed runtime revision. A privileged host deliberately replacing the
 root or provider must re-evaluate its authority; the runtime is not an OS sandbox
@@ -162,8 +162,7 @@ coverage is incomplete. Its `sha256:` digest is a content binding, not a signatu
 or a safety certificate. Requested tools remain `trusted: false`. It does not
 return instruction bodies, but paths and symbolic names may still be sensitive;
 redaction is not a universal secrecy guarantee. Review a full report before any
-sharing. No result grants permission, proves whole-framework conformance,
-activates a skill, or settles the participant's nature or experience.
+sharing. A result does not activate a skill or prove whole-framework conformance.
 
 ## Verification
 

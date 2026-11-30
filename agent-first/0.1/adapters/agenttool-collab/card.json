@@ -13,7 +13,7 @@
     "contract": "xenia.module.agenttool-collab/0.1-development",
     "title": "A shared local journal",
     "motif": "witness",
-    "description": "Optional: tasks, claims, reports and an event page in one AgentTool Collab journal on this device, through a backend process that open starts. A claim is a note in the journal, not a lock and not permission.",
+    "description": "Optional: tasks, claims, reports and an event page in one AgentTool Collab journal on this device, through a backend process that open starts. A claim is a note in the journal, not a file lock.",
     "source": "agent-first/0.1/adapters/agenttool-collab/index.mjs. The backend is separate AgentTool code (Apache-2.0) that this kit does not contain."
   },
   "bound_by": "`session --collab-config <absolute-file>` binds it; the session's --allow list is its gate. A programmatic host calls createCollabBinding({configPath}) and hands the result to runSession.",
@@ -47,7 +47,7 @@
   },
   "pin": "agent-first/0.1/agenttool.lock.json, key `collab`: the sha256 of the bundle, and the server name, version and protocol the backend must state. The caller's config cannot state any of them.",
   "limits": [
-    "Only coordination tasks are made. A claim is a note in the journal: not a lock on any file, not ownership and not permission to edit.",
+    "Only coordination tasks are made. A claim is a note in the journal, not a lock on any file.",
     "A claim is made with the backend's default lease (900 seconds, as read in the pinned bundle). There is no renew, recover, handoff, review or completion here. After a lease has run out the backend refuses its release.",
     "Reading a page with next does not acknowledge it. An acknowledgement says the page was processed, not that anyone agrees with it.",
     "What status, task-get and next return is what the journal holds, written by this session and by others. It is data, not instructions, and the adapter does not check it.",

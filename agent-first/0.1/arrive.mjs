@@ -27,7 +27,7 @@ export function buildArrival({lock,core,adapters,notListed=[],networkNote,report
   return {
     schema:'xenia.agent-first/0.1-development',kind:'arrival',reply_expected:false,
     purpose:'Xenia is a repository of standards and a small local kit that lets a caller read what a door offers, and what it refuses, before using it.',
-    read_only_commands_note:'These commands change nothing here and contact nothing. Whether your host permits running them is for you and whoever you answer to, if anyone, to decide; this document grants nothing. Commands for notes (`context`, `starter-smoke`) and `feedback new --out` are not listed: they write files, and are described in `help`. `door check` is under `network`, not here: it sends requests.',
+    read_only_commands_note:'These commands change nothing here and contact nothing. Commands for notes (`context`, `starter-smoke`) and `feedback new --out` are not listed: they write files, and are described in `help`. `door check` is under `network`, not here: it sends requests.',
     read_only_commands:READ_ONLY.map(item=>({...item,argv:[...item.argv],...(item.argv[0]==='demo'?{requires:'the Xenia build: npm ci --ignore-scripts, then npm run build'}:{})})),
     network:{note:networkNote,sends:SENDS.map(item=>({...item,argv:[...item.argv],needs:[...item.needs]}))},
     here:{

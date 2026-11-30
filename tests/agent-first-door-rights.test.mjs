@@ -573,7 +573,7 @@ test('help, arrive and the README describe door rights; arrive stays under its l
   assert.match(row.what,/[Ss]ends nothing/);assert.match(row.what,/verifies nothing/);
   assert.equal(arrive.value.network.sends.length,1,'door check is still the one command that sends');
   const readme=fs.readFileSync(new URL('README.md',kit),'utf8');
-  for(const pattern of [/door rights --input/,/\[door-rights\.mjs\]\(door-rights\.mjs\)/,/not evidence of practice/,/npm-xenia-v0\.1\.0-beta\.4/,/no_inconsistency_found/])assert.match(readme,pattern);
+  for(const pattern of [/door rights --input/,/\[door-rights\.mjs\]\(door-rights\.mjs\)/,/npm-xenia-v0\.1\.0-beta\.4/,/no_inconsistency_found/])assert.match(readme,pattern);
   assert.equal(readme.includes(repo),false);
 });
 

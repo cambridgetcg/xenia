@@ -52,7 +52,7 @@ async function demo(full){
   const covenant=(await invoke('xenia.covenant','draft',exampleOf(runtime,'xenia.covenant'))).value;
   const fixture=JSON.parse(fs.readFileSync(new URL('../../work/0.1/examples/declined.json',import.meta.url),'utf8'));
   const work=(await invoke('xenia.work','check',fixture)).value;
-  const not_established=['hosted-service conformance','actor authority','consent','external effects','persistent runtime state'];
+  const not_established=['hosted-service conformance','external effects','persistent runtime state'];
   if(!full)return envelope({kind:'local-reference-demo-steps',steps,new_invocation_blocked:blocked,agenttool_required:false,
     full_output:'run: demo --full',digest:'bytes and sha256 are of the JSON text of each returned value; this list does not include the values.',not_established});
   return envelope({kind:'local-reference-tools-and-synthetic-lifecycle',surface,covenant,work,
@@ -154,7 +154,7 @@ export async function main(args){
     if(!wantsHelp&&command==='help'&&words.length>=1&&!isCommand(words[0]))throw unknownCommand(words[0]);
     if(words.length&&isCommand(words[0])&&(wantsHelp||command==='help'))return envelope(usageHelp(words[0]));
     return envelope({title:'Xenia agent-first module kit',status:'repository-only development',commands:GENERAL_HELP,
-      start_here:'Run: arrive. It is one read-only orientation document and expects no reply.',
+      start_here:'Run: arrive. It is one read-only orientation document.',
       principle:'Inspect → activate deliberately → invoke through the host gate → pause, upgrade or retire.',
       exit_codes:EXIT_CODES,output:'stdout is one JSON document; stderr is silent. A failure has error (what happened) and problem (what you may do next). A `door` or `feedback` document states its own exit as exit_code, exit_reason and exit_meaning. `session` is the one exception: its stdout is JSON Lines, one JSON object per line, and its exit is 0 only when its end was complete; see `help session`.',
       network:NETWORK_NOTE,cards:CARD_NOTE,limits:MODULE_INPUT_LIMITS,notes:['No automatic installs, services, host hooks, accounts, publication or model calls.','Runtime state is in-process; the caller owns persistence.','Trusted module code is not an OS sandbox.'],

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // This repository's own door: what a session that opens here is shown first.
-// AGENTS.md begins with a six-line card. Each statement on it that can be
+// AGENTS.md begins with a five-line card. Each statement on it that can be
 // checked against the checkout is checked below, and each test says in its
 // name or a comment what it leaves out.
 //
@@ -55,11 +55,11 @@ const slug=heading=>heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu,''
 const work=fs.mkdtempSync(path.join(fs.realpathSync(tmpdir()),'xenia-own-door-'));
 test.after(()=>fs.rmSync(work,{recursive:true,force:true}));
 
-test('AGENTS.md opens with the card: the first section, six lines, and the work guidance under its own heading',()=>{
+test('AGENTS.md opens with the card: the first section, five lines, and the work guidance under its own heading',()=>{
   const text=read('AGENTS.md');
   assert.deepEqual(text.split('\n').filter(line=>/^#{1,6} /.test(line)),['# Working in XENIA',CARD,WORK]);
   assert.equal(flat(text.slice(0,text.indexOf(`\n${CARD}\n`))),'# Working in XENIA','nothing stands between the title and the card');
-  assert.equal(items().length,6);
+  assert.equal(items().length,5);
   for(const item of items())assert.ok(item.length>0&&item.length<=420,`one short line each: ${item.length} characters`);
   assert.ok(Buffer.byteLength(card())<=1800,`card is ${Buffer.byteLength(card())} bytes`);
   assert.ok(Buffer.byteLength(text)<=4096,`AGENTS.md is ${Buffer.byteLength(text)} bytes`);
@@ -155,16 +155,10 @@ test('what the card says about installing and testing is what package.json does 
   for(const phrase of ['`--ignore-scripts`','`npm test`','`dist/`'])assert.ok(line.includes(phrase),phrase);
 });
 
-test('the card says what reading does not establish, and where a report can go, with no reply asked or promised',()=>{
-  const limits=flat(items()[4]),report=flat(items()[5]);
-  assert.match(limits,/does not establish/);
-  for(const phrase of ['works in your environment','conforms','about the reader','grants no permission'])assert.ok(limits.includes(phrase),phrase);
+test('the card says where a report can go',()=>{
+  const report=flat(items()[4]);
   assert.ok(report.includes('(CONTRIBUTING.md#reporting-as-an-agent)'));
   assert.ok(report.includes('(AGENT-FEEDBACK.md)'));
-  const promise='No reply is asked for, and none is promised.';
-  assert.ok(report.includes(promise));
-  assert.ok(flat(read('CONTRIBUTING.md')).includes(promise),'CONTRIBUTING.md says the same sentence');
-  assert.equal(REPORT_ROUTE.reply,'None is asked for, and none is promised.');
   assert.equal(REPORT_ROUTE.endpoint,'none');
 });
 
