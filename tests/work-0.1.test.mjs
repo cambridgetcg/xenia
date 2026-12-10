@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -1039,6 +1041,32 @@ test("the CLI has pure JSON output and stable exit classes", () => {
   const help = spawnSync(process.execPath, [checkerPath, "--help"], { encoding: "utf8" });
   assert.equal(help.status, 0);
   assert.match(help.stdout, /performs no network/);
+});
+
+test("the CLI fails closed through a linked directory under --preserve-symlinks-main", async (t) => {
+  const tempDir = await mkdtemp(join(tmpdir(), "xenia-work-symlink-"));
+  t.after(() => rm(tempDir, { recursive: true, force: true }));
+  const linkedRepo = join(tempDir, "repo-link");
+  await symlink(fileURLToPath(root), linkedRepo);
+  const linkedChecker = join(linkedRepo, "work", "0.1", "check.mjs");
+
+  const nonRun = spawnSync(
+    process.execPath,
+    ["--preserve-symlinks-main", linkedChecker, approvalRequiredPath, "--json"],
+    { encoding: "utf8" },
+  );
+  assert.equal(nonRun.error, undefined);
+  assert.equal(nonRun.status, 1, nonRun.stderr);
+  assert.equal(JSON.parse(nonRun.stdout).result, "nonconformant");
+
+  const okRun = spawnSync(
+    process.execPath,
+    ["--preserve-symlinks-main", linkedChecker, completedPath, "--json"],
+    { encoding: "utf8" },
+  );
+  assert.equal(okRun.error, undefined);
+  assert.equal(okRun.status, 0, okRun.stderr);
+  assert.equal(JSON.parse(okRun.stdout).result, "conformant");
 });
 
 test("the checker has no network, credential or environment dependency", async () => {
