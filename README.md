@@ -6,6 +6,8 @@ An open, evolving framework for **Agent Interaction (AI)** and **Agent Experienc
 
 *Xenia (ξενία): the ancient Greek law of guest-friendship — the sacred obligation of hospitality to the stranger at your gate, who may be a god in disguise.*
 
+**General shape (start here):** [SHAPE.md](https://github.com/cambridgetcg/xenia/blob/main/SHAPE.md) — a compact, protocol-free grammar and two-card model (Stack Card + Setup Card) leaving implementation unique to each device and agent across small stacks, paired with [thin protocol notes](https://github.com/cambridgetcg/xenia/blob/main/protocols/README.md) (`mcp-collab`, `http`) and the [`sketch-xenia-cards`](https://github.com/cambridgetcg/xenia/blob/main/skills/sketch-xenia-cards/SKILL.md) skill. Repository-only; outside the immutable `0.1.0-beta.7` npm artifact.
+
 **Public reference:** [sinovai.com](https://sinovai.com) has presented and tested
 parts of the framework in public. The observations preserved here are dated;
 this checkout does not establish its current deployment or prove the whole

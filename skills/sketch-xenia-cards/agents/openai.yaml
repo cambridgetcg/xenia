@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: CC-BY-SA-4.0
+interface:
+  display_name: "Sketch XENIA Cards"
+  short_description: "Sketch Stack & Setup cards and run outside-in checks"
+  default_prompt: "Use $sketch-xenia-cards to inspect this protocol stack and device setup, sketch its Stack Card and Setup Card against SHAPE.md, and run read-only outside-in checks."
