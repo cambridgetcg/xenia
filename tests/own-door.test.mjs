@@ -80,6 +80,11 @@ test('no file is tracked under .claude/, as the card says, and no .mcp.json at t
   assert.match(flat(items()[1]),/no file is tracked under `\.claude\/`/i);
   assert.match(flat(items()[1]),/not surveyed/);
   // `.mcp.json` at the root is where Claude Code reads project MCP servers from. The card does not name it; "starts nothing" rests on it too.
+  const top=spawnSync('git',['rev-parse','--show-toplevel'],{cwd:rootDir,encoding:'utf8',timeout:15000});
+  if(top.error||top.status!==0||fs.realpathSync(top.stdout.trim())!==fs.realpathSync(rootDir)){
+    t.skip('not a git checkout of this repository, or git is not available: tracked files could not be listed');
+    return;
+  }
   const r=spawnSync('git',['ls-files','-z','--','.claude','.mcp.json'],{cwd:rootDir,encoding:'utf8',timeout:15000});
   if(r.error||r.status!==0){t.skip('not a git checkout, or git is not available: tracked files could not be listed');return;}
   assert.equal(r.stdout,'',`tracked under .claude/ or as .mcp.json: ${r.stdout.split('\0').filter(Boolean).join(', ')}`);

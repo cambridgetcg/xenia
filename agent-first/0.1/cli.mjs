@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {createModuleRuntime,ModuleError,MODULE_INPUT_LIMITS} from './runtime.mjs';
 import {createXeniaModules} from './modules.mjs';
 import {commandFailure,errorProjection,failureNotEstablished,finishProvider} from './command-state.mjs';
@@ -236,7 +236,13 @@ function failureEnvelope(error,argv){
     body:envelope({error:errorProjection(safe,problem.retryable),problem,...(safe.receipt?{receipt:safe.receipt}:{}),not_established:failureNotEstablished(safe)})};
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
+function invokedDirectly(){
+  if(!process.argv[1])return false;
+  try{return fs.realpathSync(fileURLToPath(import.meta.url))===fs.realpathSync(process.argv[1]);}
+  catch{return false;}
+}
+
+if(invokedDirectly()){
   const argv=process.argv.slice(2);
   try{
     const body=await main(argv);
