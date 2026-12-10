@@ -142,6 +142,10 @@ RFC3339_UTC_RE = re.compile(
 
 def json_equal(a: Any, b: Any) -> bool:
     """Compare two parsed JSON values without Python's bool/int coercion."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return math.isfinite(a) and math.isfinite(b) and a == b
     if type(a) is not type(b):
         return False
     if isinstance(a, dict):
@@ -328,9 +332,9 @@ class ParsedTimestamp:
             return False
         return self._cmp_tuple() == other._cmp_tuple()
 
-    def elapsed_exceeds_ms(self, earlier: ParsedTimestamp, max_elapsed_ms: int) -> bool:
+    def elapsed_exceeds_ms(self, earlier: ParsedTimestamp, max_elapsed_ms: int | float) -> bool:
         diff_ns = self.epoch_ns_floor - earlier.epoch_ns_floor
-        limit_ns = max_elapsed_ms * 1_000_000
+        limit_ns = int(max_elapsed_ms) * 1_000_000
         if diff_ns > limit_ns:
             return True
         if diff_ns < limit_ns:
@@ -533,11 +537,11 @@ class SchemaValidator:
             elif fmt == "uri" and not is_valid_uri(instance):
                 errors.append((path, "String is not a valid RFC 3986 URI."))
 
-        if isinstance(instance, int) and not isinstance(instance, bool):
+        if isinstance(instance, (int, float)) and not isinstance(instance, bool) and math.isfinite(instance):
             if "minimum" in schema and instance < schema["minimum"]:
-                errors.append((path, "Integer is below schema minimum."))
+                errors.append((path, "Number is below schema minimum."))
             if "maximum" in schema and instance > schema["maximum"]:
-                errors.append((path, "Integer exceeds schema maximum."))
+                errors.append((path, "Number exceeds schema maximum."))
 
         if isinstance(instance, list):
             if "minItems" in schema and len(instance) < schema["minItems"]:
@@ -653,7 +657,11 @@ class SchemaValidator:
         if expected == "boolean":
             return isinstance(instance, bool)
         if expected == "integer":
-            return isinstance(instance, int) and not isinstance(instance, bool)
+            if isinstance(instance, bool):
+                return False
+            if isinstance(instance, int):
+                return True
+            return isinstance(instance, float) and math.isfinite(instance) and instance.is_integer()
         if expected == "number":
             return isinstance(instance, (int, float)) and not isinstance(instance, bool) and math.isfinite(instance)
         if expected == "null":

@@ -262,6 +262,62 @@ class TestConformanceAndCrossImplementation(unittest.TestCase):
         _ = check_work_bytes(raw, work_dir=WORK_DIR)
         self.assertEqual(doc, snapshot)
 
+    def test_draft2020_integer_valued_floats_and_lone_surrogates_agree_with_node(self) -> None:
+        base_bytes = (WORK_DIR / "examples" / "completed-effect.json").read_bytes()
+        base_doc = json.loads(base_bytes)
+
+        # JSON Schema Draft 2020-12: zero-fractional numbers (7200000.0, 7.2e6, 42.0) are integers.
+        for label, mutated, expected in [
+            (
+                "decimal-int-limit",
+                base_bytes.replace(b'"max_elapsed_ms": 7200000', b'"max_elapsed_ms": 7200000.0', 1),
+                "conformant",
+            ),
+            (
+                "exp-int-limit",
+                base_bytes.replace(b'"max_elapsed_ms": 7200000', b'"max_elapsed_ms": 7.2e6', 1),
+                "conformant",
+            ),
+            (
+                "non-integer-float-limit",
+                base_bytes.replace(b'"max_elapsed_ms": 7200000', b'"max_elapsed_ms": 7200000.5', 1),
+                "nonconformant",
+            ),
+            (
+                "unsafe-float-limit",
+                base_bytes.replace(b'"max_elapsed_ms": 7200000', b'"max_elapsed_ms": 1e20', 1),
+                "nonconformant",
+            ),
+            (
+                "lone-surrogate-title",
+                base_bytes.replace(
+                    json.dumps(base_doc["title"]).encode("utf-8"),
+                    b'"bad \\ud800 title"',
+                    1,
+                ),
+                "nonconformant",
+            ),
+        ]:
+            with self.subTest(case=label):
+                py_res = check_work_bytes(mutated, work_dir=WORK_DIR)
+                self.assertEqual(py_res["result"], expected)
+                with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tf:
+                    tf.write(mutated)
+                    temp_path = tf.name
+                try:
+                    proc = subprocess.run(
+                        ["node", str(WORK_DIR / "check.mjs"), temp_path, "--json"],
+                        cwd=str(REPO_ROOT),
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                finally:
+                    Path(temp_path).unlink(missing_ok=True)
+                node_res = json.loads(proc.stdout)
+                self.assertEqual(node_res["result"], expected)
+                self.assertEqual(py_res["result"], node_res["result"])
+
 
 if __name__ == "__main__":
     unittest.main()
