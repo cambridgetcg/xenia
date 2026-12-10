@@ -1069,6 +1069,30 @@ test("the CLI fails closed through a linked directory under --preserve-symlinks-
   assert.equal(JSON.parse(okRun.stdout).result, "conformant");
 });
 
+test("the byte checker rejects lone UTF-16 surrogates anywhere in the run without echoing input", async () => {
+  const raw = await readFile(completedPath, "utf8");
+  const parsed = JSON.parse(raw);
+  const sentinel = "opaque-surrogate-sentinel-94821";
+  const withLoneSurrogate = raw.replace(
+    JSON.stringify(parsed.title),
+    `"${sentinel} \\ud800"`,
+  );
+  const rejected = checkWorkRunBytes(Buffer.from(withLoneSurrogate, "utf8"), { now: fixedNow });
+  assert.equal(validateResultSchema(rejected), true);
+  assert.equal(rejected.result, "nonconformant");
+  assert.equal(rejected.checks.find((entry) => entry.id === "I.JSON")?.outcome, "fail");
+  assert.ok(rejected.issues.some((entry) => entry.code === "json_lone_surrogate"));
+  assert.equal(JSON.stringify(rejected).includes(sentinel), false);
+
+  const withValidPair = raw.replace(
+    JSON.stringify(parsed.title),
+    `"${parsed.title} \\ud83d\\ude00"`,
+  );
+  const accepted = checkWorkRunBytes(Buffer.from(withValidPair, "utf8"), { now: fixedNow });
+  assert.equal(validateResultSchema(accepted), true);
+  assert.equal(accepted.result, "conformant");
+});
+
 test("the checker has no network, credential or environment dependency", async () => {
   const source = await readFile(checkerPath, "utf8");
   assert.doesNotMatch(source, /from ["']node:(?:http|https|http2|net|tls|dns)["']/);
