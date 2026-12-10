@@ -17,7 +17,7 @@ import {
 } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { checkSurface } from "@agenttool/xenia-surface";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -383,7 +383,7 @@ export async function main(args) {
 function invokedDirectly() {
   if (!process.argv[1]) return false;
   try {
-    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
   } catch {
     return false;
   }

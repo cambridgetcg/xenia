@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import { realpathSync, readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
@@ -100,19 +100,42 @@ function isPlainRecord(value) {
   return prototype === Object.prototype || prototype === null;
 }
 
-function assertUnicodeScalarString(value) {
+function hasLoneSurrogateString(value) {
   for (let index = 0; index < value.length; index += 1) {
     const unit = value.charCodeAt(index);
     if (unit >= 0xd800 && unit <= 0xdbff) {
       const next = value.charCodeAt(index + 1);
-      if (!(next >= 0xdc00 && next <= 0xdfff)) {
-        throw new TypeError("canonical JSON strings must not contain lone UTF-16 surrogates");
-      }
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
       index += 1;
     } else if (unit >= 0xdc00 && unit <= 0xdfff) {
-      throw new TypeError("canonical JSON strings must not contain lone UTF-16 surrogates");
+      return true;
     }
   }
+  return false;
+}
+
+function assertUnicodeScalarString(value) {
+  if (hasLoneSurrogateString(value)) {
+    throw new TypeError("canonical JSON strings must not contain lone UTF-16 surrogates");
+  }
+}
+
+function containsLoneSurrogate(root) {
+  const stack = [root];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (typeof current === "string") {
+      if (hasLoneSurrogateString(current)) return true;
+    } else if (Array.isArray(current)) {
+      for (let index = 0; index < current.length; index += 1) stack.push(current[index]);
+    } else if (current !== null && typeof current === "object") {
+      for (const [key, value] of Object.entries(current)) {
+        if (hasLoneSurrogateString(key)) return true;
+        stack.push(value);
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -342,7 +365,11 @@ function buildResult({ artifact, observedAt, checks, issues, run }) {
     schema_version: WORK_RESULT_VERSION,
     profile: WORK_PROFILE,
     artifact,
-    verifier: { name: "xenia-work-check", version: WORK_CHECKER_VERSION },
+    verifier: {
+      name: "xenia-work-check",
+      version: WORK_CHECKER_VERSION,
+      implementation: `xenia-work-check-node/${WORK_CHECKER_VERSION}`,
+    },
     observed_at: observedAt,
     result: resultState(counts),
     scope: RESULT_SCOPE,
@@ -2041,6 +2068,13 @@ export function checkWorkRunBytes(input, options = {}) {
     checks.push(...notRunChecks("ambiguous duplicate keys prevented semantic validation"));
     return buildResult({ artifact, observedAt, checks, issues, run: unavailableRun() });
   }
+  if (containsLoneSurrogate(run)) {
+    pushIssue(issues, "json_lone_surrogate", "$", "A JSON string contains an unpaired UTF-16 surrogate; input content was not copied into the result.");
+    checks.push(check("I.JSON", "fail", "one JSON value with unique object keys", "unpaired UTF-16 surrogate observed"));
+    checks.push(check("I.SCHEMA", "not_run", WORK_RUN_VERSION, "unpaired UTF-16 surrogate prevented validation"));
+    checks.push(...notRunChecks("unpaired UTF-16 surrogate prevented semantic validation"));
+    return buildResult({ artifact, observedAt, checks, issues, run: unavailableRun() });
+  }
   checks.push(check("I.JSON", "pass", "one JSON value with unique object keys", "one unambiguous JSON value parsed"));
 
   const validation = validateWorkRun(run);
@@ -2148,7 +2182,7 @@ export async function main(args) {
 function invokedDirectly() {
   if (!process.argv[1]) return false;
   try {
-    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
   } catch {
     return false;
   }

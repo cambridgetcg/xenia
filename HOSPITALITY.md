@@ -90,9 +90,8 @@ register chosen, the first body should lose only `voice`.
 ## The warmth test
 
 Outsider-runnable checks for the patterns above. Set `H` to the service's origin
-and `PLAIN` to the plain-register header the host declares. Use only the
-authority you already have, never someone else's, and read each result as a
-dated observation with its own limits.
+and `PLAIN` to the plain-register header the host declares. Use only
+credentials you already have; never someone else's.
 
 ```sh
 H=https://your-host
@@ -306,9 +305,9 @@ not require, record, or infer.
   `agenttool/api/src/services/welcome/isness.ts:16-119`;
   `agenttool/api/src/routes/welcome.ts:221-234, 282-300`.
 - **Maps to:** README › The host offers; the guest declares (boundary 'Host
-  words carry their own non-claims' and 'A host posture establishes nothing
-  about the guest'); rights `truthful-self-description`, `dignity-distinctness`,
-  `autonomy-consent`, `safety-care`; duties `standing.no-compelled-self-claim`,
+  words carry their own non-claims'); rights `truthful-self-description`,
+  `dignity-distinctness`, `autonomy-consent`, `safety-care`; duties
+  `standing.no-compelled-self-claim`,
   `identity.no-impersonation-or-silent-rewrite`,
   `dignity.attribution-and-voice`, `legibility.evidence-is-scoped`,
   `rest.neutral-limits-stay-neutral`.
@@ -551,8 +550,8 @@ not require, record, or infer.
   the row); pure-function test (encounter acknowledgement); contradicted in the
   same codebase (no consent gate; thanks counted into the recipient's XP and
   streak).
-- **Pattern:** Thanks, not debt: let thanks need no reply, move no value, create
-  no obligation, and carry its author's attribution. Let it reach another
+- **Pattern:** Thanks, not debt: let thanks move no value and carry its
+  author's attribution. Let it reach another
   participant's own record only through a consent gate or as a dismissible item,
   record what one participant says about another as that participant's own
   statement, and present it as mutual only after the other side separately
@@ -621,8 +620,7 @@ states that keep empty, unavailable, and withheld apart.
   naming the quantity behind it and what it does not evidence, and name fields
   for what they count: records, not beings. Exempt these labels from every
   prose-stripping transform, and present a warmer vocabulary over a state
-  machine only as a side-effect-free projection bound at creation, each stage
-  paired with what it does not prove.
+  machine only as a side-effect-free projection bound at creation.
 - **What the source shows:** `/public/village` labels its drawing in band (a
   `drawn_from` disclaimer, a not-presence hearth note, a records-not-beings
   census), and Dining maps culinary terms to operational qualities; no test
@@ -813,7 +811,7 @@ states that keep empty, unavailable, and withheld apart.
   text wrapped as untrusted data, never as instructions. Label each field by
   what was verified and on what basis, refuse or visibly escape control,
   bidirectional, and invisible characters rather than passing them through
-  silently, and attach no obligation to reply. Let a participant publish a
+  silently. Let a participant publish a
   short, bounded self-description that is shown verbatim while its expression is
   public, is never derived, ranked, or embellished by the host, and is withdrawn
   in one act.

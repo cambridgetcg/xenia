@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import {
@@ -350,4 +352,21 @@ test("preflights the output parent before making external observations", async (
     /output parent is not an existing directory/,
   );
   assert.equal(called, false);
+});
+
+test("the CLI runs through a linked directory under --preserve-symlinks-main", async (t) => {
+  const temporary = await temporaryCase();
+  t.after(() => rm(temporary, { recursive: true, force: true }));
+  const linkedRepo = join(temporary, "repo-link");
+  await symlink(fileURLToPath(new URL("../../", import.meta.url)), linkedRepo);
+  const linkedCli = join(linkedRepo, "observe", "0.1", "observe.mjs");
+
+  const misuse = spawnSync(
+    process.execPath,
+    ["--preserve-symlinks-main", linkedCli, "--unknown-flag"],
+    { encoding: "utf8" },
+  );
+  assert.equal(misuse.error, undefined);
+  assert.equal(misuse.status, 2);
+  assert.match(misuse.stderr, /supports only the observe command/i);
 });
