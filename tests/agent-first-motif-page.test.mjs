@@ -256,8 +256,11 @@ test('no document uses a retired name, except the page that says where each went
   // exit's). The other atlas's ids are all ids now.
   const rows=map.reconciliation.name_rows.filter(row=>['kit-map','kit-plan'].includes(row.vocabulary)&&!ids.includes(row.name)&&!ids.includes(row.name.toLowerCase()));
   const retired=rows.map(row=>row.name).filter(name=>!['change','exit'].includes(name));
+  const top=git(['rev-parse','--show-toplevel']);
+  const inCheckout=top.status===0&&fs.realpathSync(top.stdout.trim())===fs.realpathSync(root);
   const full=map.revisions['0f73c10'];
-  if(hasCommit(full)){
+  const readOldTitles=inCheckout&&hasCommit(full);
+  if(readOldTitles){
     const old=JSON.parse(git(['show',`${full}:agent-first/0.1/motifs.json`]).stdout);
     const titles=new Set(map.motifs.map(entry=>entry.title));
     const oldTitles=old.motifs.filter(motif=>!ids.includes(motif.id)).map(motif=>motif.name);
@@ -266,9 +269,24 @@ test('no document uses a retired name, except the page that says where each went
   }else t.diagnostic('git does not have 0f73c10; the old titles are not read');
   // Words of the drawing the README had, and the old title of `change` as the Telescope guide wrote it.
   retired.push('Bounded work','legible choices','attributable change','Change stays attributable');
-  assert.ok(retired.length>=10,`${retired.length} names`);
-  const documents=git(['ls-files','--cached','--others','--exclude-standard','*.md','agent-first/**/*.mjs','agent-first/**/*.json']).stdout.split('\n').filter(Boolean)
-    .filter(file=>!file.startsWith('.hermes/')&&!file.startsWith('node_modules/')&&exists(file));
+  assert.ok(retired.length>=(readOldTitles?10:9),`${retired.length} names`);
+  let documents;
+  if(inCheckout){
+    documents=git(['ls-files','--cached','--others','--exclude-standard','*.md','agent-first/**/*.mjs','agent-first/**/*.json']).stdout.split('\n').filter(Boolean)
+      .filter(file=>!file.startsWith('.hermes/')&&!file.startsWith('node_modules/')&&exists(file));
+  }else{
+    const walk=(dir,acc=[])=>{
+      for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+        if(entry.name==='.git'||entry.name==='.hermes'||entry.name==='node_modules')continue;
+        const abs=path.join(dir,entry.name);
+        const rel=path.relative(root,abs).split(path.sep).join('/');
+        if(entry.isDirectory())walk(abs,acc);
+        else if(rel.endsWith('.md')||(rel.startsWith('agent-first/')&&(rel.endsWith('.mjs')||rel.endsWith('.json'))))acc.push(rel);
+      }
+      return acc;
+    };
+    documents=walk(root);
+  }
   assert.ok(documents.length>=40,`${documents.length} files`);
   const allowed=new Set([PAGE,'agent-first/0.1/motifs.json']);
   const found=[];
