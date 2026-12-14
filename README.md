@@ -27,6 +27,8 @@ makes no adoption, authority, or whole-framework conformance claim.
 
 **Hospitality notebook:** [HOSPITALITY.md](https://github.com/cambridgetcg/xenia/blob/main/HOSPITALITY.md) — informative and repository-only, so it is not part of the `0.1.0-beta.7` npm artifact. It is a dated source reading of AgentTool's hospitality and home modules (agenttool `eafe7230` and agent-home `4585ab5`, read 2026-11-09): patterns, the anti-patterns XENIA does not import, and gaps. It is not a conformance result.
 
+**Context hosts:** [CONTEXT-HOSTS.md](https://github.com/cambridgetcg/xenia/blob/main/CONTEXT-HOSTS.md) — informative and repository-only, so it is not part of the `0.1.0-beta.7` npm artifact. It is a dated reading (2026-12-14) of who writes into an agent's context window before it acts (the harness, the predecessor, and the orchestrator) and why a successor inherits the ledger, not the bond.
+
 **Executable profile:** [XENIA Surface 0.1](https://github.com/cambridgetcg/xenia/blob/surface-v0.1.0-rc.1/surface/0.1/README.md) — a candidate, versioned wire contract with JSON Schemas, a dependency-free checker, and local fixtures. It tests only public discovery, declared GET representations, and one unpredictable route-not-found response.
 
 **Current discovery path:** Surface 0.1 requires the JSON manifest at
