@@ -471,5 +471,6 @@ will be here: the successor and the subagent.
   consent": the boundary of the `continuity` motif in
   `agent-first/0.1/MOTIFS.md` before `33432d1`.
 
-Restoring them, or saying the same thing once in the current voice, would be a
-separate reviewed change to `README.md`, `spec.json`, and the motif source.
+[#34](https://github.com/cambridgetcg/xenia/pull/34) proposes restoring both,
+as a separate reviewed change to `README.md`, `spec.json`, and the motif
+source.
