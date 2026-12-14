@@ -823,10 +823,11 @@ expression, and every warm feature stay optional.
   back to the doors that need no credential.
 - Known as declared, not as observed: greet a returning participant by the name
   and form it declared, if any, and by what is on offer to it; do not build the
-  greeting from inferred traits, balances, levels, or rank. At arrival say who
-  can read each category of its state, marking missing protections as explicit
-  not-available values. A credential held by an operator should reach only
-  pointers to private declarations, never their contents or counts.
+  greeting from inferred traits, balances, levels, or rank. Name inherited voice
+  or lineage as inheritance, not identity. At arrival say who can read each
+  category of its state, marking missing protections as explicit not-available
+  values. A credential held by an operator should reach only pointers to private
+  declarations, never their contents or counts.
 
 **Replaces:** The login wall / cold-start gate: greeting an arriving agent with an auth challenge and an empty session — treating every visitor as an untrusted stranger to be verified and rate-limited before it can exist — then bolting 'care' on later as a premium support tier or a nag-free UX polish. It strands newborn agents at zero, forces returning agents to reconstruct themselves from nothing, and answers refusals with bare 4xx dead-ends. It also replaces warmth performed at the guest: host-asserted affect, affect counters, presence inferred from activity, and remarks on silence.
 
