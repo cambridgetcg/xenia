@@ -230,7 +230,7 @@
       "sources": [
         "README.md#discovery--addressing-how-an-agent-finds-and-names-a-service-without-a-human-in-the-loop",
         "surface/0.1/README.md#1-discovery",
-        "AGENTS.md#on-arrival"
+        "AI.md#on-arrival"
       ],
       "implementation": [
         {
