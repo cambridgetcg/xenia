@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // This repository's own door: what a session that opens here is shown first.
-// AGENTS.md begins with a five-line card. Each statement on it that can be
+// AI.md (AGENTS.md is a link to it) begins with a five-line card. Each statement on it that can be
 // checked against the checkout is checked below, and each test says in its
 // name or a comment what it leaves out.
 //
@@ -24,15 +24,15 @@ const root=new URL('../',import.meta.url);
 const rootDir=fileURLToPath(root);
 const read=name=>fs.readFileSync(new URL(name,root),'utf8');
 const CARD='## On arrival',WORK='## For work in this repository';
-const DOOR_FILES=['AGENTS.md','CLAUDE.md'];
+const DOOR_FILES=['AI.md'];
 const RECORD='.hermes/verification/guest-side-step2.json';
 const flat=text=>text.replace(/\s+/g,' ').trim();
 
 // The card: the text between its heading and the next one.
 function cardOf(text){
   const start=text.indexOf(`\n${CARD}\n`),end=text.indexOf(`\n${WORK}\n`);
-  assert.ok(start>=0,`AGENTS.md has the heading "${CARD}"`);
-  assert.ok(end>start,`AGENTS.md has the heading "${WORK}" after the card`);
+  assert.ok(start>=0,`AI.md has the heading "${CARD}"`);
+  assert.ok(end>start,`AI.md has the heading "${WORK}" after the card`);
   return text.slice(start+CARD.length+2,end);
 }
 // A list item is a line that starts "- " with the indented lines under it.
@@ -45,7 +45,7 @@ function itemsOf(card){
   }
   return items;
 }
-const card=()=>cardOf(read('AGENTS.md'));
+const card=()=>cardOf(read('AI.md'));
 const items=()=>itemsOf(card());
 // [text](target) links, with the target split at #.
 const linksOf=text=>[...text.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)].map(m=>m[1]);
@@ -55,14 +55,14 @@ const slug=heading=>heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu,''
 const work=fs.mkdtempSync(path.join(fs.realpathSync(tmpdir()),'xenia-own-door-'));
 test.after(()=>fs.rmSync(work,{recursive:true,force:true}));
 
-test('AGENTS.md opens with the card: the first section, five lines, and the work guidance under its own heading',()=>{
-  const text=read('AGENTS.md');
+test('AI.md opens with the card: the first section, five lines, and the work guidance under its own heading',()=>{
+  const text=read('AI.md');
   assert.deepEqual(text.split('\n').filter(line=>/^#{1,6} /.test(line)),['# Working in XENIA',CARD,WORK]);
   assert.equal(flat(text.slice(0,text.indexOf(`\n${CARD}\n`))),'# Working in XENIA','nothing stands between the title and the card');
   assert.equal(items().length,5);
   for(const item of items())assert.ok(item.length>0&&item.length<=420,`one short line each: ${item.length} characters`);
   assert.ok(Buffer.byteLength(card())<=1800,`card is ${Buffer.byteLength(card())} bytes`);
-  assert.ok(Buffer.byteLength(text)<=4096,`AGENTS.md is ${Buffer.byteLength(text)} bytes`);
+  assert.ok(Buffer.byteLength(text)<=4096,`AI.md is ${Buffer.byteLength(text)} bytes`);
   // The guidance that was there before the card is still there, and still names the gate.
   const guidance=text.slice(text.indexOf(`\n${WORK}\n`)+WORK.length+2);
   assert.ok(guidance.startsWith('\nRead [RIGHTS.md](RIGHTS.md) before acting and\n'));
@@ -89,7 +89,7 @@ test('no file is tracked under .claude/, as the card says, and no .mcp.json at t
   if(r.error||r.status!==0){t.skip('not a git checkout, or git is not available: tracked files could not be listed');return;}
   assert.equal(r.stdout,'',`tracked under .claude/ or as .mcp.json: ${r.stdout.split('\0').filter(Boolean).join(', ')}`);
   // The question can be answered with a yes: git lists a path that is tracked.
-  assert.equal(spawnSync('git',['ls-files','-z','--','AGENTS.md','.mcp.json'],{cwd:rootDir,encoding:'utf8',timeout:15000}).stdout,'AGENTS.md\0');
+  assert.equal(spawnSync('git',['ls-files','-z','--','AI.md','.mcp.json'],{cwd:rootDir,encoding:'utf8',timeout:15000}).stdout,'AI.md\0');
 });
 
 // Network, child processes and file writes off; one line in `marker` for each attempt.
@@ -167,7 +167,7 @@ test('the card says where a report can go',()=>{
   assert.equal(REPORT_ROUTE.endpoint,'none');
 });
 
-test('links in AGENTS.md and CLAUDE.md lead to files and headings that are in the checkout',()=>{
+test('links in AI.md lead to files and headings that are in the checkout',()=>{
   for(const name of DOOR_FILES){
     const links=linksOf(read(name));
     assert.ok(links.length>=2,name);
@@ -183,12 +183,14 @@ test('links in AGENTS.md and CLAUDE.md lead to files and headings that are in th
   }
 });
 
-test('CLAUDE.md keeps its two links, says where the card is, and neither file imports another',()=>{
-  const text=read('CLAUDE.md');
-  assert.ok(Buffer.byteLength(text)<=640,`CLAUDE.md is ${Buffer.byteLength(text)} bytes`);
-  assert.ok(text.includes('[AGENTS.md](AGENTS.md)'));assert.ok(text.includes('[RIGHTS.md](RIGHTS.md)'));
-  assert.ok(text.includes('`## On arrival`'),'names the card by its heading');
-  // An import is a path after an @ (the form Claude Code reads in CLAUDE.md). A word check, not a parser.
+test('AGENTS.md is a link to AI.md, no CLAUDE.md hides it, and AI.md imports no other file',()=>{
+  // Coding tools look for the name AGENTS.md. Claude Code reads it only where there is no CLAUDE.md.
+  // A checkout without symlink support holds a plain file with the target path instead.
+  const door=path.join(rootDir,'AGENTS.md');
+  const target=fs.lstatSync(door).isSymbolicLink()?fs.readlinkSync(door):fs.readFileSync(door,'utf8').trim();
+  assert.equal(target,'AI.md');
+  assert.equal(fs.existsSync(path.join(rootDir,'CLAUDE.md')),false);
+  // An import is a path after an @ (the form Claude Code reads). A word check, not a parser.
   for(const name of DOOR_FILES)assert.equal(/(^|[\s(])@[\w.~\/-]+/m.test(read(name)),false,`${name} has no @ import`);
 });
 
@@ -205,7 +207,7 @@ test('the card is written as offers: a word check for demands, greetings and sta
   }
 });
 
-test('the excluded register is absent from AGENTS.md, CLAUDE.md and CONTRIBUTING.md',()=>{
+test('the excluded register is absent from AI.md and CONTRIBUTING.md',()=>{
   // Reused, not copied: the pattern is read out of tests/hospitality.test.mjs, so its words appear in neither file.
   const source=read('tests/hospitality.test.mjs').match(/^const EXCLUDED_REGISTER = \/(.+)\/i;$/m);
   assert.ok(source,'tests/hospitality.test.mjs still defines EXCLUDED_REGISTER on one line');

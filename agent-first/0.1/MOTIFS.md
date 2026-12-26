@@ -196,7 +196,7 @@ Place `card`: One piece of the path, in reading order from arrival to release.
 
 - [`README.md#discovery--addressing-how-an-agent-finds-and-names-a-service-without-a-human-in-the-loop`](../../README.md#discovery--addressing-how-an-agent-finds-and-names-a-service-without-a-human-in-the-loop)
 - [`surface/0.1/README.md#1-discovery`](../../surface/0.1/README.md#1-discovery)
-- [`AGENTS.md#on-arrival`](../../AGENTS.md#on-arrival)
+- [`AI.md#on-arrival`](../../AI.md#on-arrival)
 
 **Implementation:**
 
