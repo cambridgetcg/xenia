@@ -12,23 +12,44 @@ import { keyId, newKey, sign, thumbprint } from "./symbolon.mjs";
 
 const folder = () => process.env.SYMBOLON_KEYS || join(homedir(), ".symbolon");
 const fileFor = url => join(folder(), `${url.host.replace(/[^a-z0-9.-]/gi, "_")}-${createHash("sha256").update(url.href).digest("hex").slice(0, 12)}.json`);
-const load = file => existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).key : null;
+const closed = path => { if (statSync(path).mode & 0o077) throw new Error(`others on this computer can open ${path}; close it first (chmod go= ${path})`); };
+const load = file => { if (!existsSync(file)) return null; closed(folder()); closed(file); return JSON.parse(readFileSync(file, "utf8")).key; };
+/** Runs one command at a time for each house address, so that none deletes a key another has just made. */
+async function alone(file, work) {
+  const lock = `${file}.lock`; mkdirSync(folder(), { recursive: true, mode: 0o700 });
+  for (let tries = 0; ; tries++) {
+    try { writeFileSync(lock, String(process.pid), { flag: "wx", mode: 0o600 }); break; }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      const owner = Number(readIf(lock)); let running = true;
+      if (owner && owner !== process.pid) try { process.kill(owner, 0); } catch (e) { running = e.code === "EPERM"; }
+      if (!running) { rmSync(lock, { force: true }); continue; }          // left behind by a command that died
+      if (tries > 300) throw new Error(`another command is still using this key (${lock})`);
+      await new Promise(done => setTimeout(done, 100));
+    }
+  }
+  try { return await work(); } finally { rmSync(lock, { force: true }); }
+}
+const readIf = file => { try { return readFileSync(file, "utf8"); } catch { return ""; } };
 
 /** Writes a key whole or not at all. If one is already there it stays, and that one is returned. */
 function keep(file, house, key) {
   mkdirSync(folder(), { recursive: true, mode: 0o700 });
-  if (statSync(folder()).mode & 0o077) throw new Error(`others on this computer can open ${folder()}; close it first (chmod 700)`);
+  closed(folder());
   const part = `${file}.${process.pid}.part`; rmSync(part, { force: true });
   writeFileSync(part, JSON.stringify({ house, key }) + "\n", { mode: 0o600, flag: "wx" });
   try { linkSync(part, file); } catch (error) { if (error.code !== "EEXIST") throw error; } finally { rmSync(part, { force: true }); }
   return load(file);
 }
 
+let patience = 15000;                                // milliseconds to wait for a house
+export const waitAtMost = milliseconds => { patience = milliseconds; };
 async function send(url, { key, also, act } = {}) {
   const body = act ? JSON.stringify({ act }) : undefined, method = act ? "POST" : "GET";
   const signed = key ? await sign({ method, url: url.href, body }, { key, also }) : {};
   // A redirect could carry a signed act to another house, so none is followed.
-  const response = await fetch(url, { method, body, redirect: "error", signal: AbortSignal.timeout(15000), headers: { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}), ...signed } });
+  const response = await fetch(url, { method, body, redirect: "manual", signal: AbortSignal.timeout(patience), headers: { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}), ...signed } });
+  if (response.status >= 300 && response.status < 400) { await response.body?.cancel(); throw new Error("that address points somewhere else; ask for the real one. Your keys are unchanged"); }
   let text = ""; const decoder = new TextDecoder();
   for await (const part of response.body) { text += decoder.decode(part, { stream: true }); if (text.length > 65536) throw new Error("that answer is too long to be a house's"); }
   let answer; try { answer = JSON.parse(text); } catch { answer = null; }
@@ -42,6 +63,9 @@ export async function run(what, address) {
   if (!["look", "meet", "return", "replace", "leave"].includes(what)) throw new Error("say look, meet, return, replace or leave");
   const url = new URL(address); url.hash = "";
   if (what === "look") return send(url);
+  return alone(fileFor(url), () => withKey(what, url));
+}
+async function withKey(what, url) {
   const file = fileFor(url), waiting = `${file}.next`;
   let had = load(file); const next = load(waiting);
   if (!had && what !== "meet") return { status: null, answer: { kind: "no_key", detail: `there is no key for this address in ${folder()}` } };
@@ -68,6 +92,9 @@ export async function run(what, address) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const [what, address] = process.argv.slice(2);
   if (!what || !address) { console.error("guest.mjs look|meet|return|replace|leave <address>"); process.exit(2); }
-  try { const { status, answer } = await run(what, address); console.log(JSON.stringify(answer, null, 2)); process.exitCode = status && status < 400 ? 0 : 1; }
+  try {
+    const { status, answer } = await run(what, address); console.log(JSON.stringify(answer, null, 2));
+    process.exitCode = status && status < 400 && (what === "look" || answer.kind === "recognition") ? 0 : 1;
+  }
   catch (error) { console.error(`${error.message}${error.cause ? ` (${error.cause.message})` : ""}`); process.exitCode = 1; }
 }

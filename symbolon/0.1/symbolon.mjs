@@ -99,7 +99,7 @@ function reader(input) {
     if (c === "?") return { type: "boolean", value: take(/\?[01]/y, "unreadable boolean") === "?1" };
     if (c === "-" || (c >= "0" && c <= "9")) {
       const n = take(/-?(?:[0-9]{1,12}\.[0-9]{1,3}|[0-9]{1,15})(?![0-9.])/y, "unreadable number");
-      return { type: n.includes(".") ? "decimal" : "integer", value: Number(n) };
+      return n.includes(".") ? { type: "decimal", value: Number.isInteger(Number(n)) ? `${Number(n)}.0` : Number(n) } : { type: "integer", value: Number(n) };
     }
     if (c === "@") return { type: "date", value: take(/@-?[0-9]{1,15}(?![0-9.])/y, "unreadable date") };
     if (c === "%") return { type: "display", value: take(/%"(?:[ !#$&-~]|%[0-9a-f]{2})*"/y, "unreadable text") };
@@ -109,7 +109,7 @@ function reader(input) {
     const out = new Map();
     while (input[at] === ";") {
       at++; spaces(); const name = key();
-      if (out.has(name)) bad(`parameter ${name} twice`);
+      if (out.has(name)) { out.delete(name); out.twice = true; }
       let value = { type: "boolean", value: true };
       if (input[at] === "=") { at++; value = bare(); }
       out.set(name, value);
@@ -133,8 +133,8 @@ function reader(input) {
       const out = new Map(); spaces();
       while (at < input.length) {
         const name = key();
-        // RFC 9651 lets the last one win. Two answers to "who signed this" is one too many here.
-        if (out.has(name)) bad(`${name} given twice`);
+        // RFC 9651 lets the last one win. Two answers to "who signed this" is one too many, so what is ours is refused below.
+        if (out.has(name)) { out.delete(name); (out.twice ??= new Set()).add(name); }
         if (input[at] === "=") { at++; out.set(name, member()); }
         else out.set(name, { type: "boolean", value: true, params: params() });
         blanks(); if (at >= input.length) break;
@@ -160,12 +160,18 @@ const headerOf = (headers, name) => {
     : Object.entries(headers ?? {}).find(([k]) => k.toLowerCase() === name)?.[1];
   return value == null ? null : String(value).trim();
 };
+/** One member of a dictionary, if it was given once and says each thing once. */
+function memberOf(message, name, label) {
+  const all = dictionaryOf(message, name), member = all?.get(label);
+  if (all?.twice?.has(label) || member?.params?.twice || member?.items?.some(i => i.params.twice)) no("bad_header", `${label} in ${name} is given twice, or says something twice`);
+  return member;
+}
 /** A header read as a dictionary, once for each message however often it is asked for. */
 function dictionaryOf(message, name) {
   message.read ??= new Map();
   if (!message.read.has(name)) {
     const value = headerOf(message.headers, name);
-    if (value !== null && value.length > 4096) no("too_much", `${name} is longer than 4096 characters`);
+    if (value !== null && value.length > 16384) no("too_much", `${name} is longer than 16384 characters`);
     message.read.set(name, value === null ? null : reader(value).dictionary());
   }
   return message.read.get(name);
@@ -194,7 +200,7 @@ function component(item, message) {
   if (!params.size) return value;
   const wanted = params.get("key");
   if (params.size !== 1 || wanted?.type !== "string") no("unsupported_component", `${name} with parameters other than key`);
-  const member = dictionaryOf(message, name).get(wanted.value);
+  const member = memberOf(message, name, wanted.value);
   if (!member) no("missing_component", `${name} has no member ${wanted.value}`);
   return member.type === "list" ? writeList(member) : writeItem(member);
 }
@@ -289,16 +295,17 @@ export async function sign(request, { key, address, also, now = Date.now() / 100
  */
 export async function verify(request, { origin, now = Date.now() / 1000, resolve } = {}) {
   if (!origin || new URL(origin).origin !== origin) no("no_origin", "a house must be told its own origin");
-  const message = messageOf(request, origin);
-  const inputs = dictionaryOf(message, "signature-input");
-  const ours = [...inputs ?? []].filter(([, list]) => list.type === "list" && [TAG_KEY, TAG_ADDRESS].includes(list.params.get("tag")?.value));
+  // Who hasn't signed is a stranger, whatever else is odd about the request.
+  const headers = { headers: request.headers }, inputs = dictionaryOf(headers, "signature-input");
+  const tagOf = list => list.type === "list" && list.params.get("tag")?.type === "string" ? list.params.get("tag").value : null;
+  const ours = [...inputs ?? []].filter(([, list]) => [TAG_KEY, TAG_ADDRESS].includes(tagOf(list)));
   const byKey = ours.filter(([, list]) => list.params.get("tag").value === TAG_KEY);
   const skip = !byKey.length && resolve ? [] : ours.filter(o => !byKey.includes(o));
   const read = byKey.length ? byKey : skip.length ? [] : ours;
   if (read.length > 2) no("too_much", "at most two signatures");
-  const guests = [];
-  for (const [label, list] of read) {
-    const given = dictionaryOf(message, "signature")?.get(label);
+  const message = read.length ? { ...messageOf(request, origin), read: headers.read } : null, guests = [];
+  for (const [label] of read) {
+    const list = memberOf(message, "signature-input", label), given = memberOf(message, "signature", label);
     if (given?.type !== "bytes" || given.value.length !== 64) no("incomplete", `no usable signature called ${label}`);
     guests.push(await one(label, list, given.value, message, now, resolve));
   }
@@ -335,7 +342,7 @@ async function one(label, list, signature, message, now, resolve) {
     if (binds !== "request") no("too_loose", "the bare-key form covers @method, @target-uri and any body");
     if (expires - created > WINDOW) no("bad_window", `a signature may be made for ${WINDOW} seconds at most`);
     if (!nonce || nonce.length < 16) no("no_nonce", "the bare-key form needs a nonce of 16 to 128 characters");
-    const member = dictionaryOf(message, "signature-key")?.get(label);
+    const member = memberOf(message, "signature-key", label);
     if (member?.type !== "token" || member.value !== "hwk") no("unsupported_key", "Symbolon 0.1 reads keys in the hwk form");
     const field = name => member.params.get(name)?.type === "string" ? member.params.get(name).value : undefined;
     if (field("alg") !== "Ed25519" || member.params.has("kid")) no("unsupported_key", 'an hwk key says alg="Ed25519" and carries no kid');
@@ -369,7 +376,7 @@ function agentUrl(label, message, covers) {
     url = reader(value).item();
   } else {
     if (!covers("signature-agent", label)) no("address_not_covered", "the signature must cover its own signature-agent member");
-    url = dictionaryOf(message, "signature-agent").get(label);
+    url = memberOf(message, "signature-agent", label);
   }
   if (url?.type !== "string" || url.params.size) no("bad_address", "an address is one plain https URL");
   return addressOf(url.value);
@@ -381,6 +388,8 @@ export function addressOf(value) {
   if (url.protocol !== "https:" || url.username || url.password || url.hash || url.hostname.endsWith(".")) no("bad_address", "an address is https, with no login, fragment or final dot");
   // Web Bot Auth drops the query from the name but not from the fetch, so two guests could share one name.
   if (url.search || value.includes("?")) no("bad_address", "an address with a query is not used here");
+  // What is left must have one spelling, so nothing a URL shouldn't hold raw and no half-written escapes.
+  if (!/^(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})*$/.test(url.pathname)) no("bad_address", "write every other character in an address as %XX");
   url.pathname = url.pathname === "/" ? DIRECTORY_PATH
     : url.pathname.replace(/%[0-9a-f]{2}/gi, code => { const c = String.fromCharCode(parseInt(code.slice(1), 16)); return /[A-Za-z0-9._~-]/.test(c) ? c : code.toUpperCase(); });
   return url;
@@ -391,44 +400,51 @@ export function addressOf(value) {
  * A guest chooses the URL and the house makes the request, so prefer a list: names are checked here
  * but not looked up in DNS, and a public name can point at a private machine.
  */
-export function resolver({ allow, fetch: get = fetch, milliseconds = 3000, maxBytes = 65536, maxKeys = 32, keep = 300, atOnce = 4 }) {
+export function resolver({ allow, fetch: get = fetch, milliseconds = 3000, maxBytes = 65536, maxKeys = 32, keep = 300, atOnce = 4, perMinute = 30 }) {
   const allowed = Array.isArray(allow) ? url => allow.includes(url.hostname) : allow;
   if (typeof allowed !== "function") throw new TypeError("resolver needs allow: a list of host names, or a function");
   const inside = /(^|\.)(local|localhost|localdomain|internal|intranet|corp|private|lan|home|svc|arpa|test)$/i;
-  const cache = new Map(), asking = new Map();
+  const cache = new Map(), asking = new Map();                 // href → { keys, asked, until }; href → promise
+  let minute = -1, asked = new Map();                          // host → questions in this minute
 
-  async function ask(url, now) {
-    try {
-      const response = await get(url.href, { redirect: "manual", signal: AbortSignal.timeout(milliseconds), headers: { accept: `${DIRECTORY_TYPE}, application/json` } });
-      if (response.status !== 200) throw new Error("not 200");
-      const { keys } = JSON.parse(await readUpTo(response, maxBytes));
-      if (!Array.isArray(keys) || keys.length > maxKeys) throw new Error("not a short list of keys");
-      const good = new Map();
-      for (const k of keys) try {
-        if ((k.use ?? "sig") !== "sig") continue;
-        good.set(await thumbprint(k), { jwk: { kty: k.kty, crv: k.crv, x: k.x }, from: k.nbf ?? 0, until: k.exp ?? Infinity });
-      } catch { /* a key that isn't ours to read */ }
-      return { keys: good, at: now, until: now + keep };
-    } catch { return { keys: null, at: now, until: now + 60 }; }                    // why it failed stays here
+  async function ask(url) {
+    const response = await get(url.href, { redirect: "manual", signal: AbortSignal.timeout(milliseconds), headers: { accept: `${DIRECTORY_TYPE}, application/json` } });
+    if (response.status !== 200) throw new Error("not 200");
+    const { keys } = JSON.parse(await readUpTo(response, maxBytes));
+    if (!Array.isArray(keys) || keys.length > maxKeys) throw new Error("not a short list of keys");
+    const good = new Map();
+    for (const k of keys) try {
+      if ((k.use ?? "sig") !== "sig") continue;
+      const name = await thumbprint(k), dates = { from: k.nbf ?? 0, until: k.exp ?? Infinity };
+      good.set(name, { jwk: { kty: k.kty, crv: k.crv, x: k.x }, dates: [...good.get(name)?.dates ?? [], dates] });
+    } catch { /* a key that isn't ours to read */ }
+    return good;
+  }
+  async function refresh(url, now) {
+    if (asking.size >= atOnce) no("busy", "too many addresses are being looked up; try again shortly");
+    if (Math.floor(now / 60) !== minute) { minute = Math.floor(now / 60); asked = new Map(); }
+    if ((asked.get(url.hostname) ?? 0) >= perMinute) no("busy", "that host has been asked enough this minute; try again shortly");
+    asked.set(url.hostname, (asked.get(url.hostname) ?? 0) + 1);
+    const before = cache.get(url.href);
+    // A host that is down for a moment doesn't take back what it said a moment ago. Why it failed stays here.
+    const held = await ask(url).then(keys => ({ keys, asked: now, until: now + keep }), () => before?.keys && before.until > now ? { ...before, asked: now } : { keys: null, asked: now, until: now + 60 });
+    cache.delete(url.href); cache.set(url.href, held);
+    while (cache.size > 256) cache.delete(cache.keys().next().value);
+    return held;
   }
 
   return async function resolve(url, now, named) {
     if (url.port || !url.hostname.includes(".") || /^[\d.]+$/.test(url.hostname) || url.hostname.startsWith("[") || inside.test(url.hostname) || !allowed(url))
       no("address_not_accepted", "this house doesn't look that address up; the bare-key form works here");
-    const { href } = url;
-    let held = cache.get(href);
-    if (!held || held.until <= now || (held.keys && !held.keys.has(named) && held.at + 60 <= now)) {
-      if (!asking.has(href)) {
-        if (asking.size >= atOnce) no("busy", "too many addresses are being looked up; try again shortly");
-        asking.set(href, ask(url, now).finally(() => asking.delete(href)));
-      }
+    for (const [href, held] of cache) if (held.until <= now) cache.delete(href);
+    const { href } = url; let held = cache.get(href);
+    if (!held || (held.keys && !held.keys.has(named) && held.asked + 60 <= now)) {
+      if (!asking.has(href)) asking.set(href, refresh(url, now).finally(() => asking.delete(href)));
       held = await asking.get(href);
-      if (cache.size >= 256) cache.delete(cache.keys().next().value);
-      cache.set(href, held);
     }
     if (!held.keys) no("address_unreachable", "that address didn't answer with a short list of keys");
     const key = held.keys.get(named);
-    return key && key.from <= now && now < key.until ? key.jwk : null;
+    return key?.dates.some(d => d.from <= now && now < d.until) ? key.jwk : null;
   };
 }
 async function readUpTo(response, limit) {

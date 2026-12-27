@@ -62,6 +62,10 @@ hold("key-beside-address", (() => { const a = made(), b = byAddress({ headers: {
 hold("other-tag", made({ tag: "something-else" }), [], { why: "a signature made for something else is left alone" });
 hold("other-program", { method: "GET", url, headers: { signature: 'keyId="abc",algorithm="rsa-sha256",signature="c2ln"' } }, [], { why: "an older, unrelated use of the same header name" });
 hold("unknown-values-elsewhere", (() => { const r = made(); return { ...r, headers: { ...r.headers, "signature-input": `other=("@path");q=0.5;at=@1798329600;name=%"caf%c3%a9";tag="x", ${r.headers["signature-input"]}`, signature: `other=:AA==:, ${r.headers.signature}` } }; })(), [guest(FIRST)], { why: "what others put beside ours doesn't spoil it" });
+hold("doubles-elsewhere", (() => { const r = made(); return { ...r, headers: { ...r.headers, "signature-input": `other=("@path");a=1;a=2, other=("@path");tag="y", ${r.headers["signature-input"]}`, signature: `other=:AA==:, other=:AQ==:, ${r.headers.signature}` } }; })(), [guest(FIRST)], { why: "the last one wins for others, as RFC 9651 says; only what is ours must be said once" });
+hold("a-parameter-not-used-here", made({ params: `;created=${now};expires=${now + 60};nonce="vector-extra-param";weight=1.0;tag="xenia-symbolon"` }), [guest(FIRST)], { why: "covered by the signature and written back as RFC 9651 writes it" });
+hold("tag-as-a-token", made({ params: `;created=${now};expires=${now + 60};nonce="vector-token-tag";tag=xenia-symbolon` }), [], { why: "RFC 9421 makes tag a string, so this isn't one of our tags" });
+hold("stranger-with-an-odd-url", { method: "GET", url: "//symbolon?" }, [], { why: "nobody signed, so there is nothing to refuse" });
 const draft = "https://www.ietf.org/archive/id/draft-ietf-webbotauth-httpsig-protocol-01.txt", directory = "https://signature-agent.test/.well-known/http-message-signatures-directory";
 const fromDraft = (agent, input, signature) => ({ method: "GET", url: "https://example.com/path/to/resource", headers: { "signature-agent": agent, "signature-input": input, signature } });
 const draftCase = { source: draft, origin: "https://example.com", now: 1735689700, directory: { [directory]: { keys: [{ kty: "OKP", crv: "Ed25519", x: FIRST.x }] } } };
@@ -94,6 +98,8 @@ refuse("no-window", "bad_window", made({ params: `;created=${now};nonce="vector-
 refuse("short-nonce", "no_nonce", made({ nonce: "fifteen-letters" }));
 refuse("long-nonce", "too_much", made({ nonce: "n".repeat(129) }));
 refuse("no-signature", "incomplete", { ...visit, headers: { ...visit.headers, signature: 'sib=:AA==:' } }, unsigned);
+refuse("three-signatures", "too_much", made({ signers: [["sig", FIRST], ["next", SECOND], ["more", FIRST]] }));
+refuse("parameter-twice", "bad_header", made({ params: `;created=${now};created=${now};expires=${now + 60};nonce="vector-param-twice";tag="xenia-symbolon"` }));
 refuse("host-only-key", "too_loose", made({ cover: ['"@authority"', '"signature-key"'] }), { why: "the bare-key form always covers the exact request" });
 refuse("no-target", "no_audience", made({ cover: ['"@method"', '"signature-key"'] }));
 refuse("path-is-not-enough", "too_loose", made({ cover: ['"@method"', '"@authority"', '"@path"', '"@query"', '"signature-key"'] }), { why: "@target-uri says it in one line" });
@@ -113,6 +119,10 @@ refuse("small-order-key", "bad_key", made({ headers: { "signature-key": hwk({ x:
 refuse("key-not-canonical", "bad_key", made({ headers: { "signature-key": hwk({ x: Buffer.from([0xee, ...Array(30).fill(0xff), 0x7f]).toString("base64url") }) }, forge }), { why: "a second spelling of the same bad point" });
 refuse("address-without-the-key", "key_not_listed", byAddress(), { directory: listed(SECOND) });
 refuse("address-with-a-query", "bad_address", byAddress({ headers: { "signature-key": null, "signature-agent": `sig="${address}?user=1"` } }), { directory: listed(FIRST), why: "the query is dropped from the name, so two guests would share it" });
+refuse("address-without-keyid", "no_keyid", byAddress({ params: `;created=${now};expires=${now + 60};nonce="vector-no-keyid-1";tag="web-bot-auth"` }), { directory: listed(FIRST) });
+refuse("address-with-another-alg", "unsupported_key", byAddress({ params: `;created=${now};expires=${now + 60};nonce="vector-other-alg";keyid="${print(FIRST)}";alg="rsa-pss-sha512";tag="web-bot-auth"` }), { directory: listed(FIRST) });
+refuse("address-in-a-second-spelling", "bad_address", byAddress({ headers: { "signature-key": null, "signature-agent": `sig="${address}|1"` } }), { directory: listed(FIRST), why: "| and %7C would be two names for one address" });
+refuse("older-address-not-covered", "address_not_covered", byAddress({ headers: { "signature-key": null, "signature-agent": `"${address}"` }, cover: ['"@method"', '"@target-uri"'] }), { directory: listed(FIRST) });
 refuse("address-not-covered", "address_not_covered", byAddress({ cover: ['"@method"', '"@target-uri"'] }), { directory: listed(FIRST) });
 
 export const vectors = {

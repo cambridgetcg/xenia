@@ -6,7 +6,7 @@ import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { run } from "../symbolon/0.1/guest.mjs";
+import { run, waitAtMost } from "../symbolon/0.1/guest.mjs";
 import { house } from "../symbolon/0.1/house.mjs";
 import { keeper, memoryStore } from "../symbolon/0.1/keeping.mjs";
 import { written } from "../symbolon/0.1/make-vectors.mjs";
@@ -59,8 +59,8 @@ test("headers may be a plain object in any case, or a Headers object", async () 
   for (const headers of [loud, new Headers(request.headers)]) assert.equal((await verify({ ...request, headers }, { origin, now })).guests.length, 1);
 });
 test("checking a hostile header stays cheap", async () => {
-  const members = Array.from({ length: 400 }, (_, i) => `a${i}=1`).join(", "), covered = Array.from({ length: 400 }, (_, i) => `"signature-key";key="a${i}"`).join(" ");
-  const request = { method: "GET", url, headers: { "signature-key": members, "signature-input": `sig=("@target-uri" ${covered});created=${now};expires=${now + 9};tag="xenia-symbolon"`, signature: "sig=:AA==:" } };
+  const members = Array.from({ length: 1500 }, (_, i) => `a${i}=1`).join(", "), covered = Array.from({ length: 300 }, (_, i) => `"signature-key";key="a${i}"`).join(" ");
+  const request = { method: "GET", url, headers: { "signature-key": members, "signature-input": `sig=("@target-uri" ${covered});created=${now};expires=${now + 9};tag="xenia-symbolon"`, signature: `sig=:${Buffer.alloc(64).toString("base64")}:` } };
   const began = performance.now(); assert.equal(await code(verify(request, { origin, now })), "too_much"); assert.ok(performance.now() - began < 50);
 });
 
@@ -98,6 +98,23 @@ test("a stranger is told how it works, what would be kept, and that a lost key c
   assert.equal(status, 200); assert.equal(body.kind, "offer"); assert.equal(body.needed_for_reading, false); assert.deepEqual(body.accepts, ["key"]);
   assert.ok(body.if_you_lose_the_key); assert.ok(!("signature" in body)); assert.equal(store.remembered().length, 0);
 });
+test("an unsigned request is a stranger's, however odd it is", async () => {
+  for (const request of [{ method: "GET", url: "//x" }, { method: "GET", url: "/x?" }, { method: "GET", url: "/x?q='tea'" }, { method: "GET", url: "http://house.example/x" }, { method: "POST", url, body: new Blob(["x"]).stream() }, { method: "GET", url, headers: { signature: ":::" } }])
+    assert.deepEqual(await verify(request, { origin, now }), { guests: [], skipped: [] });
+  assert.ok(!("signature" in (await setup().answer({ method: "GET", url: "/symbolon?", headers: {} })).body));
+});
+test("what others put in the shared headers leaves ours alone, up to 16384 characters", async () => {
+  const { request } = vector("visit"), beside = (input, signature) => ({ ...request, headers: { ...request.headers, "signature-input": `${input}, ${request.headers["signature-input"]}`, signature: `${signature}, ${request.headers.signature}` } });
+  assert.equal((await verify(beside('pq=("@path");alg="ml-dsa-65"', `pq=:${Buffer.alloc(3309).toString("base64")}:`), { origin, now })).guests.length, 1);
+  assert.equal(await code(verify(beside('pq=("@path")', `pq=:${Buffer.alloc(12600).toString("base64")}:`), { origin, now })), "too_much");
+});
+test("a key that came without its signature is named", async () => {
+  const { "signature-input": _, ...headers } = vector("visit").request.headers, { body } = await setup().answer({ method: "GET", url, headers });
+  assert.equal(body.kind, "offer"); assert.equal(body.signature.code, "incomplete");
+});
+test("a signature that was not read is named beside the one that was", async () => {
+  const { answer } = setup(); assert.deepEqual((await answer(vector("key-beside-address").request)).body.not_read, [{ label: "web", code: "key_given" }]);
+});
 test("the page stays readable whatever signature arrives", async () => {
   const key = await fresh();
   for (const c of [...vectors.holds, ...vectors.refusals]) {
@@ -134,22 +151,47 @@ test("after leaving, nothing the house still holds contains the guest's id", asy
   await send("meet", { key }); assert.ok(store.remembered().join().includes(print));
   await send("leave", { key }); assert.ok(store.remembered().length > 0); assert.ok(!store.remembered().join().includes(print));
 });
-test("a guest who never met leaves no trace by leaving or replacing", async () => {
-  const { send, store } = setup();
-  assert.equal((await send("leave", { key: await fresh() })).body.effect, "not_applied");
-  assert.equal((await send("replace", { key: await fresh(), also: await fresh() })).body.code, "not_met");
-  assert.equal(store.remembered().length, 0);
+test("a guest who never met leaves only a hash of the act, for six minutes", async () => {
+  const { send, store, wait } = setup(), a = await fresh(), b = await fresh();
+  const left = await send("leave", { key: a }); assert.equal(left.body.effect, "not_applied"); assert.equal(left.body.kept.length, 1);
+  assert.equal((await send("replace", { key: a, also: b })).body.code, "not_met");
+  const kept = store.remembered().join(); assert.ok(kept && !kept.includes(await thumbprint(a)) && !kept.includes(await thumbprint(b)));
+  wait(360); await send(); await send(null, { key: a }); assert.equal(store.remembered().length, 0);
 });
 test("an act works once, even if someone else sends it again", async () => {
   const { send, answer, store } = setup(), key = await fresh();
   const met = await send("meet", { key }); await send("leave", { key });
   const again = await answer(met.sent); assert.equal(again.status, 409); assert.equal(again.body.code, "seen_before"); assert.equal(store.size(), 0);
 });
+test("an act that did nothing can't do something later", async () => {
+  const { send, answer, store } = setup(), a = await fresh(), b = await fresh();
+  const early = [await send("leave", { key: a }), await send("replace", { key: a, also: b })];
+  await send("meet", { key: a }); const spare = await send("meet", { key: a }); assert.equal(spare.body.effect, "not_applied");
+  for (const { sent } of early) assert.equal((await answer(sent)).body.code, "seen_before");
+  assert.equal((await send(null, { key: a })).body.met, true); await send("leave", { key: a });
+  assert.equal((await answer(spare.sent)).body.code, "seen_before"); assert.equal(store.size(), 0);
+});
+test("a store that answers in other words stops the act instead of passing for done", async () => {
+  for (const [verb, act] of [["add", "meet"], ["move", "replace"]]) {
+    const { send } = setup({ store: clock => ({ ...memoryStore({ clock }), [verb]: () => undefined }) });
+    await assert.rejects(send(act, { key: await fresh(), ...(act === "replace" ? { also: await fresh() } : {}) }), /the store's/);
+  }
+});
+test("a signer that does just what the challenge asks is let in", async () => {
+  const { answer } = setup(), { headers } = await answer({ method: "POST", url, headers: {}, body: '{"act":"meet"}' });
+  assert.match(headers["accept-signature"], /^sig=\("@method" "@target-uri" "content-digest" "signature-key"\);created;expires;nonce="([0-9a-f-]{36})";tag="xenia-symbolon"$/);
+  const key = await fresh(), request = { method: "POST", url, body: '{"act":"meet"}' }, nonce = headers["accept-signature"].match(/nonce="([^"]+)"/)[1];
+  assert.equal((await answer({ ...request, headers: await sign(request, { key, now, nonce }) })).status, 201);
+});
 test("an act sent again at its very last moment, to a slow store, still works once", async () => {
   const { send, answer, store, wait } = setup({ store: clock => { const m = memoryStore({ clock }); return { ...m, once: async (...a) => { wait(m.slow ?? 0); return m.once(...a); }, slowly: s => { m.slow = s; } }; } }), key = await fresh();
   await send("meet", { key }); const left = await send("leave", { key }); await send("meet", { key });
   wait(59.9); store.slowly(2);
   const again = await answer(left.sent); assert.equal(again.body.code, "seen_before"); assert.equal(store.size(), 1);
+});
+test("a signature that runs out while the store is slow does nothing", async () => {
+  const { answer, store, wait } = setup({ store: clock => { const m = memoryStore({ clock }); return { ...m, once: (...a) => { wait(2); return m.once(...a); } }; } }), request = { method: "POST", url, body: '{"act":"meet"}' };
+  const late = await answer({ ...request, headers: await sign(request, { key: await fresh(), now: now - 59 }) }); assert.equal(late.status, 403); assert.equal(late.body.code, "expired"); assert.equal(store.size(), 0);
 });
 test("replace needs both keys, a guest who has met, and a new key nobody uses", async () => {
   const { send, answer } = setup(), a = await fresh(), b = await fresh(), c = await fresh();
@@ -182,6 +224,7 @@ test("refusals say what became of the act and where to read how it works", async
   const unsigned = await answer({ method: "POST", url, headers: {}, body: '{"act":"meet"}' }), gone = await answer({ method: "DELETE", url, headers: {} }), odd = await send("stay", { key });
   assert.deepEqual([unsigned.status, unsigned.body.code, gone.status, gone.headers.allow, odd.status, odd.body.code], [403, "unsigned", 405, "GET, HEAD, POST", 422, "act"]);
   assert.ok(unsigned.headers["accept-signature"]);
+  assert.equal((await send("replace", { key, also: key })).body.code, "same_key");
   for (const r of [unsigned, gone, odd]) { assert.equal(r.body.effect, "not_applied"); assert.equal(r.body.next.href, url); }
   const address = await keeper({ origin, store: memoryStore(), clock: () => now })({ ...vector("address").request, method: "POST", body: '{"act":"meet"}' });
   assert.equal(address.body.code, "address_not_accepted");
@@ -207,6 +250,8 @@ test("one question at a time for one address, and a failure is remembered", asyn
   const all = await Promise.all(Array.from({ length: 50 }, () => code(bad(new URL(keys), now, goodPrint))));
   assert.ok(all.every(c => c === "address_unreachable")); await code(bad(new URL(keys), now + 59, goodPrint)); assert.equal(asked, 1);
   await code(bad(new URL(keys), now + 61, goodPrint)); assert.equal(asked, 2);
+  let many = 0; const junk = resolver({ allow: ["keys.example"], fetch: async () => { many++; return new Response('{"keys":[]}'); } });
+  for (let i = 0; i < 200; i++) await code(junk(new URL(`${keys}/${i}`), now, goodPrint)); assert.equal(many, 30);
   const crowd = resolver({ allow: () => true, atOnce: 2, fetch: () => new Promise(r => setTimeout(() => r(new Response('{"keys":[]}')), 5)) });
   const codes = await Promise.all([1, 2, 3].map(i => code(crowd(new URL(`https://k${i}.example/k`), now, goodPrint)))); assert.deepEqual(codes, ["no refusal", "no refusal", "busy"]);
 });
@@ -218,10 +263,16 @@ test("redirects, long, slow and misshapen answers are one refusal that doesn't s
     await at((_, { signal }) => new Promise((_, stop) => signal.addEventListener("abort", () => stop(signal.reason)))), await at(async () => new Response("[]")), await at(answers(Array(33).fill({})))]);
   clearInterval(awake); assert.equal(said.size, 1); assert.ok([...said][0].startsWith("address_unreachable|"));
 });
+test("a host that is down for a moment doesn't undo what it said", async () => {
+  let up = true; const look = resolver({ allow: () => true, fetch: async () => up ? new Response(JSON.stringify({ keys: [good] })) : new Response(null, { status: 503 }) });
+  assert.ok(await look(new URL(keys), now, goodPrint)); up = false;
+  assert.equal(await look(new URL(keys), now + 61, "unknown"), null); assert.ok(await look(new URL(keys), now + 62, goodPrint)); assert.equal(await code(look(new URL(keys), now + 301, goodPrint)), "address_unreachable");
+});
 test("a listed key counts only inside its own dates, and a new one is found within a minute", async () => {
   const look = (list, at = now) => resolver({ allow: () => true, fetch: answers(list) })(new URL(keys), at, goodPrint);
   assert.deepEqual(await look([null, { kty: "RSA" }, { ...good, x: "AA" }, { ...good, kid: "anything", exp: now + 1 }]), good);
   assert.equal(await look([{ ...good, nbf: now + 1 }]), null); assert.equal(await look([{ ...good, exp: now }]), null); assert.equal(await look([{ ...good, use: "enc" }]), null);
+  assert.ok(await look([{ ...good, exp: now + 9 }, { ...good, exp: now - 1 }]));
   let list = [{ ...good, exp: now + 10 }]; const held = resolver({ allow: () => true, fetch: async () => new Response(JSON.stringify({ keys: list })) });
   assert.ok(await held(new URL(keys), now, goodPrint)); assert.equal(await held(new URL(keys), now + 11, goodPrint), null);
   const { publicJwk } = await newKey(), print = await thumbprint(publicJwk); list = [publicJwk];
@@ -230,7 +281,7 @@ test("a listed key counts only inside its own dates, and a new one is found with
 test("an address has one spelling and no query", async () => {
   for (const same of ["https://Keys.example/%61gents/a%2f", "https://keys.example/agents/a%2F", "https://keys.example:443/x/../agents/%61%2f"]) assert.equal(addressOf(same).href, "https://keys.example/agents/a%2F");
   assert.equal(addressOf("https://keys.example").href, "https://keys.example/.well-known/http-message-signatures-directory");
-  for (const bad of ["http://keys.example/k", "https://a:b@keys.example/k", "https://keys.example/k#a", "https://keys.example/k?user=a", "https://keys.example/k?", "https://keys.example./k", "keys.example"]) assert.throws(() => addressOf(bad), { code: "bad_address" }, bad);
+  for (const bad of ["http://keys.example/k", "https://a:b@keys.example/k", "https://keys.example/k#a", "https://keys.example/k?user=a", "https://keys.example/k?", "https://keys.example./k", "keys.example", "https://keys.example/a|b", "https://keys.example/%%36%31", "https://keys.example/a%2"]) assert.throws(() => addressOf(bad), { code: "bad_address" }, bad);
 });
 
 // ── the two tools ──
@@ -250,7 +301,7 @@ test("the two tools meet over HTTP, and a lost answer costs nobody their key", a
   const path = join(dir, files()[0]); assert.equal(statSync(path).mode & 0o777, 0o600); assert.equal(statSync(dir).mode & 0o777, 0o700);
   const old = readFileSync(path, "utf8"); assert.equal((await run("replace", there)).answer.effect, "applied");
   const next = readFileSync(path, "utf8"); assert.notEqual(next, old);
-  writeFileSync(path, old); writeFileSync(`${path}.next`, next);                 // as if the house's answer had never come
+  writeFileSync(path, old); writeFileSync(`${path}.next`, next, { mode: 0o600 });                 // as if the house's answer had never come
   assert.equal((await run("return", there)).answer.met, true); assert.equal(readFileSync(path, "utf8"), next);
   assert.equal((await run("leave", there)).answer.effect, "applied"); assert.deepEqual(files(), []); assert.equal(home.store.size(), 0);
 });
@@ -271,9 +322,20 @@ test("two first visits at once keep one key", async t => {
   const { files } = keysFolder(t), home = await house(); t.after(home.close);
   const both = await Promise.all([run("meet", `${home.origin}/symbolon`), run("meet", `${home.origin}/symbolon`)]); assert.equal(both[0].answer.as.id, both[1].answer.as.id); assert.equal(files().length, 1); assert.equal(home.store.size(), 1);
 });
+test("a leave that crosses a replace never loses the live key", async t => {
+  const { files } = keysFolder(t), home = await house(); t.after(home.close); const there = `${home.origin}/symbolon`;
+  for (let i = 0; i < 8; i++) { await run("meet", there); await Promise.all([run("replace", there), run("leave", there)]); assert.equal(files().length, home.store.size()); assert.equal(files().length, 0); }
+});
+test("a lock left by a dead command is cleared, and a stalled house doesn't hold the tool", { timeout: 20000 }, async t => {
+  const { dir, files } = keysFolder(t), home = await house(); t.after(home.close); const there = `${home.origin}/symbolon`;
+  await run("meet", there); writeFileSync(join(dir, `${files()[0]}.lock`), "999999999"); assert.equal((await run("return", there)).answer.met, true); assert.equal(files().length, 1);
+  const stuck = await serve(t, (_, res) => { res.writeHead(200); res.write("{"); }), began = Date.now(); waitAtMost(400); t.after(() => waitAtMost(15000)); await assert.rejects(run("look", `${stuck}/symbolon`)); assert.ok(Date.now() - began < 5000);
+  const away = await serve(t, (_, res) => res.writeHead(302, { location: there }).end()); await assert.rejects(run("look", `${away}/symbolon`), /points somewhere else/);
+});
 test("a key folder others can open is not used", async t => {
   const { dir, files } = keysFolder(t), home = await house(); t.after(home.close); mkdirSync(dir); chmodSync(dir, 0o755);
   await assert.rejects(run("meet", `${home.origin}/symbolon`), /others on this computer/); assert.deepEqual(files(), []); assert.equal(home.store.size(), 0);
+  chmodSync(dir, 0o700); await run("meet", `${home.origin}/symbolon`); chmodSync(join(dir, files()[0]), 0o644); await assert.rejects(run("return", `${home.origin}/symbolon`), /others on this computer/);
 });
 test("the demo house survives broken requests", async t => {
   const home = await house(); t.after(home.close); const port = new URL(home.origin).port;
