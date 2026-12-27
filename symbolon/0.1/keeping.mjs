@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// Symbolon 0.1 — the house's half. One address, four things a guest can do there:
-//   look (GET, nothing signed)   what this is and what would be kept
-//   return (GET, signed)         "have we met?"
+// Symbolon 0.1 — the house's half. One address, five answers:
+//   look (GET, unsigned)             what this is and what would be kept
+//   return (GET, signed)             "have we met?"
 //   meet / replace / leave (POST, signed)
 // Give it somewhere to keep things and it answers. It never calls out, logs or sets a cookie.
 
@@ -10,6 +10,8 @@ import { SymbolonError, WINDOW, verify } from "./symbolon.mjs";
 
 export const VERSION = "xenia.symbolon/0.1";
 const DOCS = "https://github.com/cambridgetcg/xenia/tree/main/symbolon/0.1";
+const NONCE = "a hash of each act you signed";
+const MARGIN = 30;                             // seconds a used act is remembered past its own end
 const NOT_ESTABLISHED = [
   "who or what the guest is, or that it is one being",
   "that the guest agreed to anything beyond the act it signed",
@@ -18,37 +20,39 @@ const NOT_ESTABLISHED = [
 ];
 
 /**
- * A store needs four functions, any of which may be async:
- *   get(id)            the record, or null
- *   put(id, record)
- *   drop(id)           true when there was something to delete
- *   once(token, until) true the first time a token is seen, false after; may forget it after `until`
- * `once` is what stops a captured act being played twice. If the store can answer wrongly when two
- * requests arrive together, say so in `notes`.
+ * A store has five functions, any of which may be async. Each must be one step: two requests that
+ * arrive together must not both see the state from before. If your storage can't promise that
+ * (Workers KV can't), say in `notes` what can go wrong.
  *
- * `onLeave(id)` may delete what else the house holds for the guest, and returns
- * { deleted: [...], kept: [{ what, why, until }] }.
+ *   get(id)             the record, or null
+ *   add(id, record)     "added", "there" (one was there; nothing changed) or "full" (no room; nothing changed)
+ *   move(from, to)      "moved", "absent" (nothing at from) or "taken" (something at to), all or nothing.
+ *                       Whatever else the house holds under `from` moves in the same step.
+ *   drop(id)            null if there was nothing, else { deleted: [...], kept: [{ what, why, until }] }
+ *                       for whatever else went or stayed. Both lists may be left out.
+ *   once(token, until)  true the first time a token is seen and false after. It may forget at `until`.
+ *
+ * Anyone can make any number of keys, so a house open to the world needs a limit on what it keeps.
  */
-export function keeper({ origin, path = "/symbolon", store, resolve, onLeave, onReplace, notes = [], clock = () => Date.now() / 1000 }) {
+export function keeper({ origin, path = "/symbolon", store, resolve, notes = [], clock = () => Date.now() / 1000 }) {
   const here = origin + path;
-  const accepts = resolve ? ["key", "address"] : ["key"];
   const reply = (status, body, headers = {}) => ({
-    status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", vary: "Accept, Signature, Signature-Input, Signature-Key, Signature-Agent", ...headers },
+    status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
     body: { schema_version: VERSION, ...body },
   });
-  const refuse = (status, code, detail, effect = "not_applied") => reply(status, {
-    kind: "refusal", code, detail, effect,
-    next: { rel: "how-it-works", method: "GET", href: here },
-  }, status === 401 ? { "accept-signature": `sig=("@method" "@target-uri" "content-digest" "signature-key");created;expires;nonce;tag="xenia-symbolon"`, "accept-signature-scheme": "hwk" } : {});
+  const refuse = (status, code, detail, { effect = "not_applied", ...headers } = {}) =>
+    reply(status, { kind: "refusal", code, detail, effect, next: { rel: "how-it-works", method: "GET", href: here } }, headers);
+  const unsigned = (code, detail) => refuse(403, code, detail,
+    { "accept-signature": 'sig=("@method" "@target-uri" "content-digest" "signature-key");created;expires;tag="xenia-symbolon"', "accept-signature-scheme": "hwk" });
 
-  const offer = () => reply(200, {
-    kind: "offer", house: origin, address: here,
+  const offer = signature => reply(200, {
+    kind: "offer", house: origin, address: here, ...(signature ? { signature } : {}),
     in_short: "You can come and go here unsigned. If you want this house to know you next time, sign with a key you made.",
     needed_for_reading: false,
-    accepts,
+    accepts: resolve ? ["key", "address"] : ["key"],
     how: {
-      sign: `RFC 9421 over @method, @target-uri, any body (content-digest) and your key; at most ${WINDOW} seconds; a fresh nonce each time`,
-      key: 'Signature-Key: sig=hwk;kty="OKP";crv="Ed25519";x="…";alg="Ed25519" with tag="xenia-symbolon". Make a new key for each house and no two houses can compare notes.',
+      sign: `RFC 9421 over @method, @target-uri, any body (content-digest) and your key; for at most ${WINDOW} seconds; a fresh nonce each time`,
+      key: 'Signature-Key: sig=hwk;kty="OKP";crv="Ed25519";x="…";alg="Ed25519" with tag="xenia-symbolon". Make a new key for each house and the keys alone won\'t link you.',
       ...(resolve ? { address: 'Signature-Agent: sig="https://…" with tag="web-bot-auth". The same name everywhere, so houses can compare notes.' } : {}),
       docs: DOCS,
     },
@@ -61,86 +65,123 @@ export function keeper({ origin, path = "/symbolon", store, resolve, onLeave, on
     keeps: [
       { what: "the thumbprint of your key, or your address", why: "to know you again", until: "you leave" },
       { what: "the day we met", why: "to answer when you ask", until: "you leave" },
-      { what: "a used nonce", why: "so nobody can repeat an act of yours", until: `at most ${WINDOW} seconds` },
+      { what: NONCE, why: "so nobody can repeat it", until: "six minutes at most" },
+      ...(resolve ? [{ what: "a copy of the keys an address lists", why: "so as not to ask it each time", until: "about five minutes" }] : []),
     ],
+    if_you_lose_the_key: "We can't know you again without it, and whoever has it can replace it or leave in your place.",
     notes, not_established: NOT_ESTABLISHED,
   });
-
-  const day = () => new Date(clock() * 1000).toISOString().slice(0, 10);
-  const seen = (guest, record, more = {}) => ({
+  const recognised = (guest, record, more = {}) => ({
     kind: "recognition", met: Boolean(record), as: { form: guest.form, id: guest.id }, ...(record ? { since: record.since } : {}), ...more,
     not_established: NOT_ESTABLISHED,
   });
 
+  /** Is this signature good enough to ask or act with? Returns what is missing, or null. */
+  const loose = g => g.binds !== "request" ? "it covers this house but not this exact request"
+    : g.expires - g.created > WINDOW ? `it lives longer than ${WINDOW} seconds`
+    : !g.nonce || g.nonce.length < 16 ? "it has no nonce of 16 characters or more" : null;
+
   /** request: { method, url, headers, body } with body as bytes or text. Returns { status, headers, body }. */
   return async function symbolon(request) {
-    const method = String(request.method).toUpperCase();
-    if (!["GET", "HEAD", "POST"].includes(method)) {
-      const answer = refuse(405, "method", "this address takes GET and POST");
-      answer.headers.allow = "GET, HEAD, POST";
-      return answer;
-    }
-    let guests;
-    try { ({ guests } = await verify(request, { origin, resolve, now: clock() })); }
+    const method = String(request.method).toUpperCase(), reading = method === "GET" || method === "HEAD";
+    if (!reading && method !== "POST") return refuse(405, "method", "this address takes GET and POST", { allow: "GET, HEAD, POST" });
+    let guests = [], skipped = [], trouble = null;
+    try { ({ guests, skipped } = await verify(request, { origin, resolve, now: clock() })); }
     catch (error) {
       if (!(error instanceof SymbolonError)) throw error;
-      return refuse(401, error.code, error.message);
+      trouble = { code: error.code, detail: error.message };
     }
+    if (!trouble && !guests.length && skipped.length) trouble = { code: skipped[0].code, detail: "this house doesn't look addresses up; the bare-key form works here" };
     const [guest, next] = guests;
-    if (method !== "POST") {
+
+    if (reading) {
+      // Whatever arrived, the page stays readable. A signature that can't be used is named, not punished.
+      if (trouble) return offer({ used: false, ...trouble });
       if (!guest) return offer();
-      if (next || guest.binds !== "request") return refuse(401, "too_loose", "to ask whether we have met, sign this exact request once");
-      return reply(200, seen(guest, await store.get(guest.id)));
+      const why = next ? "it is signed twice" : loose(guest);
+      if (why) return offer({ used: false, code: "too_loose", detail: `the signature holds, but ${why}, so it isn't enough to ask whether we have met`, as: { form: guest.form, id: guest.id } });
+      return reply(200, recognised(guest, await store.get(guest.id)));
     }
 
-    if (!guest) return refuse(401, "unsigned", "meeting, replacing and leaving are signed; reading is not");
-    let act;
-    try { act = JSON.parse(typeof request.body === "string" ? request.body : new TextDecoder().decode(request.body ?? new Uint8Array())); } catch { act = null; }
+    if (trouble) return unsigned(trouble.code, trouble.detail);
+    if (!guest) return unsigned("unsigned", "meeting, replacing and leaving are signed; reading is not");
+    let act; try { act = JSON.parse(typeof request.body === "string" ? request.body : new TextDecoder().decode(request.body ?? new Uint8Array())); } catch { act = null; }
     if (act === null || typeof act !== "object" || Object.keys(act).join() !== "act" || !["meet", "replace", "leave"].includes(act.act))
       return refuse(422, "act", 'the body is one of {"act":"meet"}, {"act":"replace"}, {"act":"leave"}');
-    for (const g of guests) {
-      if (g.binds !== "request" || g.expires - g.created > WINDOW || !g.nonce || g.nonce.length < 16)
-        return refuse(401, "too_loose", `an act is signed over this exact request, with a nonce, for at most ${WINDOW} seconds`);
-    }
-    if (act.act === "replace" ? !(next && guest.form === "key" && next.form === "key" && guest.label === "sig" && next.label === "next") : next)
+    for (const g of guests) if (loose(g)) return unsigned("too_loose", `an act needs more: ${loose(g)}`);
+    const twice = next && guest.form === "key" && next.form === "key" && guests.map(g => g.label).sort().join() === "next,sig";
+    if (act.act === "replace" ? !twice : next)
       return refuse(422, "signatures", act.act === "replace" ? "replace is signed twice: sig by the key you had, next by the key you want" : "this act takes one signature");
-    for (const g of guests) if (!await store.once(`${g.id} ${g.nonce}`, g.expires)) return refuse(409, "seen_before", "this exact act already arrived once; sign a new one", "unknown");
 
-    const record = await store.get(guest.id);
+    /** Spend the nonces. Null if the act may go on. The time is read again, because the checks above took some. */
+    const spend = async () => {
+      for (const g of guests) {
+        const token = await hash(`${g.id} ${g.nonce}`);
+        if (!await store.once(token, g.expires + MARGIN)) return refuse(409, "seen_before", "this exact act already arrived once; sign a new one", { effect: "unknown" });
+      }
+      return guests.some(g => g.expires <= clock()) ? unsigned("expired", "this signature ran out while it was being checked; sign again") : null;
+    };
+
     if (act.act === "meet") {
-      if (record) return reply(200, seen(guest, record, { effect: "not_applied", detail: "we had already met" }));
-      const fresh = { since: day() };
-      await store.put(guest.id, fresh);
-      return reply(201, seen(guest, fresh, { effect: "applied" }));
+      const already = await store.get(guest.id);
+      if (already) return reply(200, recognised(guest, already, { effect: "not_applied", detail: "we had already met" }));
+      const stop = await spend(); if (stop) return stop;
+      const record = { since: new Date(clock() * 1000).toISOString().slice(0, 10) };
+      const how = await store.add(guest.id, record);
+      if (how === "added") return reply(201, recognised(guest, record, { effect: "applied" }));
+      if (how === "full") return refuse(503, "full", "this house can't keep any more guests now; you are welcome as a stranger");
+      return reply(200, recognised(guest, await store.get(guest.id), { effect: "not_applied", detail: "we had already met" }));
     }
+
     if (act.act === "replace") {
-      if (guest.id === next.id) return refuse(422, "same_key", "the new key is the old key");
-      if (!record) return refuse(404, "not_met", "there is nothing here to move to a new key");
-      if (await store.get(next.id)) return refuse(409, "taken", "the new key already stands for a guest here");
-      await store.put(next.id, record);
-      await onReplace?.(guest.id, next.id);
-      await store.drop(guest.id);
-      return reply(200, seen(next, record, { effect: "applied", detail: "the old key no longer opens anything here" }));
+      const old = guests.find(g => g.label === "sig"), fresh = guests.find(g => g.label === "next");
+      if (old.id === fresh.id) return refuse(422, "same_key", "the new key is the old key");
+      const record = await store.get(old.id);
+      const absent = () => refuse(404, "not_met", "there is nothing here to move to a new key");
+      if (!record) return absent();
+      const stop = await spend(); if (stop) return stop;
+      const how = await store.move(old.id, fresh.id);
+      if (how === "absent") return absent();
+      if (how === "taken") return refuse(409, "taken", "the new key already stands for a guest here");
+      return reply(200, recognised(fresh, record, { effect: "applied", detail: "the old key no longer opens anything here" }));
     }
-    const other = await onLeave?.(guest.id) ?? { deleted: [], kept: [] };
-    const had = await store.drop(guest.id);
+
+    const nothing = () => reply(200, { ...recognised(guest, null, { effect: "not_applied", detail: "there was nothing here under this key" }), deleted: [], kept: [] });
+    if (!await store.get(guest.id)) return nothing();
+    const stop = await spend(); if (stop) return stop;
+    const gone = await store.drop(guest.id);
+    if (!gone) return nothing();
     return reply(200, {
-      ...seen(guest, null), effect: had ? "applied" : "not_applied",
-      deleted: [...(had ? ["your key's thumbprint or address", "the day we met"] : []), ...other.deleted],
-      kept: [{ what: "this act's nonce", why: "so it cannot be repeated", until: `at most ${WINDOW} seconds` }, ...other.kept],
+      ...recognised(guest, null, { effect: "applied" }),
+      deleted: ["your key's thumbprint or address", "the day we met", ...gone.deleted ?? []],
+      kept: [{ what: NONCE + " lately, this one included", why: "so nobody can repeat it", until: "six minutes at most" }, ...gone.kept ?? []],
     });
   };
 }
 
+async function hash(value) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** Keeps everything in this process and forgets it when the process ends. For trying things out and for tests. */
-export function memoryStore({ clock = () => Date.now() / 1000 } = {}) {
+export function memoryStore({ clock = () => Date.now() / 1000, most = 1000 } = {}) {
   const records = new Map(), used = new Map();
   return {
-    get: id => records.get(id) ?? null, put: (id, record) => void records.set(id, record), drop: id => records.delete(id),
+    get: id => records.get(id) ?? null,
+    add(id, record) {
+      if (records.has(id)) return "there"; if (records.size >= most) return "full";
+      records.set(id, record); return "added";
+    },
+    move(from, to) {
+      if (!records.has(from)) return "absent"; if (records.has(to)) return "taken";
+      records.set(to, records.get(from)); records.delete(from); return "moved";
+    },
+    drop: id => records.delete(id) ? {} : null,
     once(token, until) {
       const now = clock(); for (const [k, v] of used) if (v <= now) used.delete(k);
       if (used.has(token)) return false; used.set(token, until); return true;
     },
-    size: () => records.size,
+    size: () => records.size, remembered: () => [...records.keys(), ...used.keys()],
   };
 }

@@ -1,62 +1,69 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MPL-2.0
 // The guest's half, from a terminal:
-//   node symbolon/0.1/guest.mjs look   https://house.example/symbolon
-//   node symbolon/0.1/guest.mjs meet | return | replace | leave   https://…/symbolon
-// Each house gets its own key, kept in ~/.symbolon (or $SYMBOLON_KEYS) as a file only you can read.
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+//   node symbolon/0.1/guest.mjs look | meet | return | replace | leave   https://house.example/symbolon
+// Each house address gets its own key, kept in ~/.symbolon (or $SYMBOLON_KEYS) as a file only you can read.
+import { createHash } from "node:crypto";
+import { existsSync, linkSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { newKey, sign } from "./symbolon.mjs";
+import { keyId, newKey, sign, thumbprint } from "./symbolon.mjs";
 
-const keysDir = () => process.env.SYMBOLON_KEYS || join(homedir(), ".symbolon");
-const fileFor = url => join(keysDir(), `${new URL(url).host.replace(/[^a-z0-9.-]/gi, "_")}.json`);
-function save(file, key) {
-  mkdirSync(keysDir(), { recursive: true, mode: 0o700 });
-  const part = `${file}.part`; rmSync(part, { force: true });
-  writeFileSync(part, JSON.stringify(key) + "\n", { mode: 0o600, flag: "wx" }); chmodSync(part, 0o600); renameSync(part, file);
+const folder = () => process.env.SYMBOLON_KEYS || join(homedir(), ".symbolon");
+const fileFor = url => join(folder(), `${url.host.replace(/[^a-z0-9.-]/gi, "_")}-${createHash("sha256").update(url.href).digest("hex").slice(0, 12)}.json`);
+const load = file => existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).key : null;
+
+/** Writes a key whole or not at all. If one is already there it stays, and that one is returned. */
+function keep(file, house, key) {
+  mkdirSync(folder(), { recursive: true, mode: 0o700 });
+  if (statSync(folder()).mode & 0o077) throw new Error(`others on this computer can open ${folder()}; close it first (chmod 700)`);
+  const part = `${file}.${process.pid}.part`; rmSync(part, { force: true });
+  writeFileSync(part, JSON.stringify({ house, key }) + "\n", { mode: 0o600, flag: "wx" });
+  try { linkSync(part, file); } catch (error) { if (error.code !== "EEXIST") throw error; } finally { rmSync(part, { force: true }); }
+  return load(file);
 }
-const load = file => existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
 
 async function send(url, { key, also, act } = {}) {
   const body = act ? JSON.stringify({ act }) : undefined, method = act ? "POST" : "GET";
-  const signed = key ? await sign({ method, url, body }, { key, also }) : {};
+  const signed = key ? await sign({ method, url: url.href, body }, { key, also }) : {};
   // A redirect could carry a signed act to another house, so none is followed.
-  const response = await fetch(url, { method, body, redirect: "error", headers: { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}), ...signed } });
-  return { status: response.status, answer: await response.json() };
+  const response = await fetch(url, { method, body, redirect: "error", signal: AbortSignal.timeout(15000), headers: { accept: "application/json", ...(body ? { "content-type": "application/json" } : {}), ...signed } });
+  let text = ""; const decoder = new TextDecoder();
+  for await (const part of response.body) { text += decoder.decode(part, { stream: true }); if (text.length > 65536) throw new Error("that answer is too long to be a house's"); }
+  let answer; try { answer = JSON.parse(text); } catch { answer = null; }
+  if (answer?.schema_version !== "xenia.symbolon/0.1") throw new Error(`that address answered ${response.status} but isn't a Symbolon house; your keys are unchanged`);
+  return { status: response.status, answer };
 }
+/** Did this house answer about this very key? Only then may a key file change. */
+const about = async (answer, key) => answer.kind === "recognition" && answer.as?.id === keyId(await thumbprint(key));
 
 export async function run(what, address) {
-  const url = new URL(address).href, file = fileFor(url), had = load(file);
+  if (!["look", "meet", "return", "replace", "leave"].includes(what)) throw new Error("say look, meet, return, replace or leave");
+  const url = new URL(address); url.hash = "";
   if (what === "look") return send(url);
+  const file = fileFor(url), waiting = `${file}.next`;
+  let had = load(file); const next = load(waiting);
+  if (!had && what !== "meet") return { status: null, answer: { kind: "no_key", detail: `there is no key for this address in ${folder()}` } };
+
   // A replacement whose answer was lost: the house may already know the new key and not the old one.
-  const waiting = `${file}.next`, next = load(waiting);
-  if (had && next && what !== "look") {
-    const now = await send(url, { key: next });
-    if (now.answer.met) { renameSync(waiting, file); return what === "return" ? now : run(what, address); }
+  if (had && next) {
+    const { answer } = await send(url, { key: next });
+    if (answer.met && await about(answer, next)) { renameSync(waiting, file); had = next; }
   }
-  if (what === "return") return had ? send(url, { key: had }) : { status: null, answer: { kind: "no_key", detail: `no key for this house in ${keysDir()}` } };
-  if (what === "meet") {
-    const key = had ?? (await newKey()).privateJwk;
-    if (!had) save(file, key);                         // saved first: a lost answer must not cost you the key
-    return send(url, { key, act: "meet" });
-  }
-  if (!had) return { status: null, answer: { kind: "no_key", detail: `no key for this house in ${keysDir()}` } };
+  if (what === "return") return send(url, { key: had });
+  if (what === "meet") return send(url, { key: had ?? keep(file, url.href, (await newKey()).privateJwk), act: "meet" });   // kept first: a lost answer mustn't cost you the key
   if (what === "replace") {
-    const also = next ?? (await newKey()).privateJwk;
-    if (!next) save(waiting, also);
+    const also = load(waiting) ?? keep(waiting, url.href, (await newKey()).privateJwk);
     const result = await send(url, { key: had, also, act: "replace" });
-    if (result.answer.effect === "applied") renameSync(waiting, file);
-    else result.answer.your_keys = `both kept; the new one is in ${waiting}`;
+    if (result.answer.effect === "applied" && await about(result.answer, also)) renameSync(waiting, file);
+    else result.answer.your_keys = `both are kept; the new one is in ${waiting}`;
     return result;
   }
-  if (what === "leave") {
-    const result = await send(url, { key: had, act: "leave" });
-    if (result.status === 200) { rmSync(file); rmSync(waiting, { force: true }); }
-    return result;
-  }
-  throw new Error("say look, meet, return, replace or leave");
+  const result = await send(url, { key: had, act: "leave" });
+  if (result.status === 200 && result.answer.met === false && await about(result.answer, had)) { rmSync(file); rmSync(waiting, { force: true }); }
+  else result.answer.your_keys = "kept, because the house didn't say that you have left";
+  return result;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const [what, address] = process.argv.slice(2);

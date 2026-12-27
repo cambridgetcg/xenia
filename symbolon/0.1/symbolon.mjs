@@ -12,7 +12,7 @@ export const SKEW = 30;                       // seconds a guest's clock may run
 export const DIRECTORY_PATH = "/.well-known/http-message-signatures-directory";
 export const DIRECTORY_TYPE = "application/http-message-signatures-directory+json";
 
-const SPKI_ED25519 = { name: "Ed25519" };
+const ED25519 = { name: "Ed25519" };
 const text = new TextEncoder();
 
 /** A refusal with a short code a program can read and a sentence a reader can use. */
@@ -69,9 +69,10 @@ export async function thumbprint(jwk) {
 }
 export const keyId = print => `urn:ietf:params:oauth:jwk-thumbprint:sha-256:${print}`;
 
-/** A new key pair as JWKs. Keep `privateJwk` where only you can read it. */
+/** A new key pair as JWKs. Keep `privateJwk` where only you can read it. A key may instead be
+ *  { kty, crv, x, secret } where `secret` is a CryptoKey that can't be read out, as in a browser. */
 export async function newKey() {
-  const pair = await crypto.subtle.generateKey(SPKI_ED25519, true, ["sign", "verify"]);
+  const pair = await crypto.subtle.generateKey(ED25519, true, ["sign", "verify"]);
   const { kty, crv, x, d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
   return { privateJwk: { kty, crv, x, d }, publicJwk: { kty, crv, x } };
 }
@@ -97,9 +98,11 @@ function reader(input) {
     if (c === ":") return { type: "bytes", value: fromB64(take(/:[A-Za-z0-9+/=]*:/y, "unreadable bytes").slice(1, -1), "bad_header") };
     if (c === "?") return { type: "boolean", value: take(/\?[01]/y, "unreadable boolean") === "?1" };
     if (c === "-" || (c >= "0" && c <= "9")) {
-      const n = take(/-?[0-9]{1,15}(?![0-9.])/y, "expected a whole number");
-      return { type: "integer", value: Number(n) };
+      const n = take(/-?(?:[0-9]{1,12}\.[0-9]{1,3}|[0-9]{1,15})(?![0-9.])/y, "unreadable number");
+      return { type: n.includes(".") ? "decimal" : "integer", value: Number(n) };
     }
+    if (c === "@") return { type: "date", value: take(/@-?[0-9]{1,15}(?![0-9.])/y, "unreadable date") };
+    if (c === "%") return { type: "display", value: take(/%"(?:[ !#$&-~]|%[0-9a-f]{2})*"/y, "unreadable text") };
     return { type: "token", value: take(/[A-Za-z*][A-Za-z0-9:/!#$%&'*+\-.^_`|~]*/y, "unreadable value") };
   }
   function params() {
@@ -157,6 +160,16 @@ const headerOf = (headers, name) => {
     : Object.entries(headers ?? {}).find(([k]) => k.toLowerCase() === name)?.[1];
   return value == null ? null : String(value).trim();
 };
+/** A header read as a dictionary, once for each message however often it is asked for. */
+function dictionaryOf(message, name) {
+  message.read ??= new Map();
+  if (!message.read.has(name)) {
+    const value = headerOf(message.headers, name);
+    if (value !== null && value.length > 4096) no("too_much", `${name} is longer than 4096 characters`);
+    message.read.set(name, value === null ? null : reader(value).dictionary());
+  }
+  return message.read.get(name);
+}
 const digestOf = async body => `sha-256=:${toB64(await sha256(body))}:`;
 
 function component(item, message) {
@@ -181,7 +194,7 @@ function component(item, message) {
   if (!params.size) return value;
   const wanted = params.get("key");
   if (params.size !== 1 || wanted?.type !== "string") no("unsupported_component", `${name} with parameters other than key`);
-  const member = reader(value).dictionary().get(wanted.value);
+  const member = dictionaryOf(message, name).get(wanted.value);
   if (!member) no("missing_component", `${name} has no member ${wanted.value}`);
   return member.type === "list" ? writeList(member) : writeItem(member);
 }
@@ -194,19 +207,28 @@ function signatureBase(list, message) {
     seen.add(id); lines.push(`${id}: ${component(item, message)}`);
   }
   lines.push(`"@signature-params": ${writeList(list)}`);
-  return { bytes: text.encode(lines.join("\n")), covered: seen };
+  return text.encode(lines.join("\n"));
 }
 
+function bytesOf(body) {
+  if (body == null) return new Uint8Array();
+  if (typeof body === "string") return text.encode(body);
+  if (body instanceof ArrayBuffer) return new Uint8Array(body);
+  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+  // A stream or a parsed object would look empty here, and an unsigned body would pass as signed.
+  return no("unreadable_body", "read the body first and pass its bytes or text");
+}
+
+/** The request as this house sees it: its own origin from its settings, and the target exactly as it arrived. */
 function messageOf(request, origin) {
-  const url = new URL(request.url, origin);
-  // The house knows its own name. What the request calls itself is not asked.
-  const base = new URL(origin ?? url.origin);
-  return {
-    method: String(request.method ?? "GET").toUpperCase(),
-    url: new URL(base.origin + url.pathname + url.search),
-    headers: request.headers,
-    body: request.body ? (typeof request.body === "string" ? text.encode(request.body) : new Uint8Array(request.body)) : new Uint8Array(),
-  };
+  const raw = String(request.url);
+  let url = null;
+  try { url = raw.startsWith("/") && origin ? new URL(origin + raw) : new URL(raw); } catch { /* refused below */ }
+  const target = url && (raw.startsWith("/") ? raw : raw.slice(url.origin.length) || "/");
+  // One page must have one spelling. `//x`, `/a/../x` and `/x?` can mean something else to the next program.
+  if (!url || (origin && url.origin !== origin) || target !== url.pathname + url.search || target.startsWith("//"))
+    no("unclear_url", "the address isn't on this house, or isn't written in its one plain form");
+  return { method: String(request.method ?? "GET").toUpperCase(), url, headers: request.headers, body: bytesOf(request.body) };
 }
 
 // ── the guest's side ────────────────────────────────────────────────────────
@@ -217,13 +239,13 @@ function messageOf(request, origin) {
  * `also` is a second private key that signs beside the first; it is how a key is replaced.
  */
 export async function sign(request, { key, address, also, now = Date.now() / 1000, seconds = 60, nonce } = {}) {
-  const message = messageOf(request);
+  const message = messageOf({ ...request, url: new URL(request.url).href.split("#")[0] });
   if (message.url.protocol !== "https:" && !/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(message.url.hostname)) no("insecure_url", "sign only for https addresses");
   if (address && also) no("not_together", "an address replaces its own keys; `also` is for the bare-key form");
   const created = Math.floor(now), headers = {};
   if (message.body.length) headers["content-digest"] = await digestOf(message.body);
   const signers = also ? [["sig", key], ["next", also]] : [["sig", key]];
-  if (address) headers["signature-agent"] = `sig=${quote(new URL(address).href)}`;
+  if (address) headers["signature-agent"] = `sig=${quote(addressOf(address).href)}`;
   else headers["signature-key"] = signers.map(([label, jwk]) => `${label}=hwk;kty="OKP";crv="Ed25519";x="${toB64url(publicBytes(jwk))}";alg="Ed25519"`).join(", ");
 
   const string = value => ({ type: "string", value, params: new Map() });
@@ -240,10 +262,10 @@ export async function sign(request, { key, address, also, now = Date.now() / 100
     if (address) { params.set("keyid", string(await thumbprint(jwk))); params.set("alg", string("ed25519")); }
     params.set("tag", string(address ? TAG_ADDRESS : TAG_KEY));
     const list = { type: "list", items, params };
-    const { bytes } = signatureBase(list, { ...message, headers });
-    const secret = await crypto.subtle.importKey("jwk", { kty: "OKP", crv: "Ed25519", x: jwk.x, d: jwk.d }, SPKI_ED25519, false, ["sign"]);
+    const bytes = signatureBase(list, { ...message, headers, read: undefined });
+    const secret = jwk.secret ?? await crypto.subtle.importKey("jwk", { kty: "OKP", crv: "Ed25519", x: jwk.x, d: jwk.d }, ED25519, false, ["sign"]);
     inputs.push(`${label}=${writeList(list)}`);
-    signatures.push(`${label}=:${toB64(new Uint8Array(await crypto.subtle.sign(SPKI_ED25519, secret, bytes)))}:`);
+    signatures.push(`${label}=:${toB64(new Uint8Array(await crypto.subtle.sign(ED25519, secret, bytes)))}:`);
   }
   headers["signature-input"] = inputs.join(", ");
   headers.signature = signatures.join(", ");
@@ -255,139 +277,158 @@ export async function sign(request, { key, address, also, now = Date.now() / 100
 /**
  * Who, if anyone, signed this request.
  *
- * Returns { guests: [] } for a stranger, which is a complete answer and not a failure.
- * Throws SymbolonError when a signature of ours is present and does not hold.
+ * request: { method, url, headers, body }, with the url as it arrived and the body already read.
+ * Returns { guests, skipped }. No guests means a stranger, which is a complete answer and not a failure.
+ * Throws SymbolonError when a signature made for a house like this one is present and doesn't hold.
  * Each guest carries `binds`: "request" when the signature covers this exact request, or
  * "host" when it covers less and could be sent again to other pages of this house.
  *
- * `origin` is the house's own https origin, from its settings and never from the request.
- * `resolve` turns an address into its published keys (see resolver below). Without it the
- * address form is refused by name and the bare-key form still works.
+ * `origin` is the house's own origin, from its settings and never from the request.
+ * `resolve` turns an address into its published keys (see resolver below). Without it, or beside a
+ * bare key, signatures in the address form are not looked at and are named in `skipped`.
  */
 export async function verify(request, { origin, now = Date.now() / 1000, resolve } = {}) {
-  if (!origin) no("no_origin", "a house must be told its own origin");
+  if (!origin || new URL(origin).origin !== origin) no("no_origin", "a house must be told its own origin");
   const message = messageOf(request, origin);
-  const input = headerOf(message.headers, "signature-input"), signature = headerOf(message.headers, "signature");
-  if (input === null && signature === null) return { guests: [] };
-  if (input === null || signature === null) no("incomplete", "Signature and Signature-Input travel together");
-  const inputs = reader(input).dictionary(), signatures = reader(signature).dictionary();
-
+  const inputs = dictionaryOf(message, "signature-input");
+  const ours = [...inputs ?? []].filter(([, list]) => list.type === "list" && [TAG_KEY, TAG_ADDRESS].includes(list.params.get("tag")?.value));
+  const byKey = ours.filter(([, list]) => list.params.get("tag").value === TAG_KEY);
+  const skip = !byKey.length && resolve ? [] : ours.filter(o => !byKey.includes(o));
+  const read = byKey.length ? byKey : skip.length ? [] : ours;
+  if (read.length > 2) no("too_much", "at most two signatures");
   const guests = [];
-  for (const [label, list] of inputs) {
-    if (list.type !== "list") no("bad_header", `${label} is not a list of components`);
-    const tag = list.params.get("tag")?.value;
-    if (tag !== TAG_KEY && tag !== TAG_ADDRESS) continue;      // someone else's signature, for someone else
-    if (guests.length === 2) no("too_many", "at most two signatures");
-    const given = signatures.get(label);
+  for (const [label, list] of read) {
+    const given = dictionaryOf(message, "signature")?.get(label);
     if (given?.type !== "bytes" || given.value.length !== 64) no("incomplete", `no usable signature called ${label}`);
     guests.push(await one(label, list, given.value, message, now, resolve));
   }
-  return { guests };
+  return { guests, skipped: skip.map(([label]) => ({ label, code: byKey.length ? "key_given" : "address_not_accepted" })) };
 }
 
 async function one(label, list, signature, message, now, resolve) {
+  if (list.items.length > 16) no("too_much", "at most 16 covered components");
   const get = (name, type) => {
     const p = list.params.get(name);
     if (p && p.type !== type) no("bad_header", `${name} has the wrong type`);
     return p?.value;
   };
-  const created = get("created", "integer"), expires = get("expires", "integer"), nonce = get("nonce", "string");
-  const alg = get("alg", "string"), named = get("keyid", "string"), byAddress = get("tag", "string") === TAG_ADDRESS;
-  if (created === undefined || expires === undefined) no("no_window", "created and expires are both needed");
-  if (alg !== undefined && alg !== "ed25519") no("unsupported_key", "Symbolon 0.1 uses ed25519 only");
+  const byAddress = list.params.get("tag").value === TAG_ADDRESS;
+  const created = get("created", "integer"), expires = get("expires", "integer"), nonce = get("nonce", "string"), named = get("keyid", "string");
+  if (created === undefined || expires === undefined) no("bad_window", "created and expires are both needed");
   if (expires <= created) no("bad_window", "expires must come after created");
   if (created > now + SKEW) no("from_the_future", "created is ahead of this house's clock");
   if (expires <= now) no("expired", "this signature has run out; sign again");
+  if (nonce !== undefined && nonce.length > 128) no("too_much", "a nonce is at most 128 characters");
 
-  const { bytes, covered } = signatureBase(list, message);
-  if (covered.has('"content-digest"') && headerOf(message.headers, "content-digest") !== await digestOf(message.body))
-    no("wrong_body", "content-digest is not one sha-256 of the body that arrived");
-  const wholeUrl = covered.has('"@target-uri"') || (covered.has('"@authority"') && covered.has('"@path"') && covered.has('"@query"'));
-  if (!wholeUrl && !covered.has('"@authority"')) no("no_audience", "the signature does not say which house it is for");
-  const binds = covered.has('"@method"') && wholeUrl && (!message.body.length || covered.has('"content-digest"')) ? "request" : "host";
-
-  let jwk, id;
+  // What must be covered, before any work is done on what is.
+  const covers = (name, key) => list.items.some(i => i.type === "string" && i.value === name && (key === undefined ? !i.params.size : i.params.size === 1 && i.params.get("key")?.value === key));
+  if (!covers("@target-uri") && !covers("@authority")) no("no_audience", "the signature doesn't say which house it is for");
+  const binds = covers("@method") && covers("@target-uri") && (!message.body.length || covers("content-digest")) ? "request" : "host";
+  let jwk, address;
   if (byAddress) {
-    const url = agentUrl(label, message, covered);
-    if (expires - created > HOST_WINDOW) no("bad_window", "a signature may live a day at most");
+    if (get("alg", "string") !== undefined && get("alg", "string") !== "ed25519") no("unsupported_key", "Symbolon 0.1 uses ed25519 only");
+    if (expires - created > HOST_WINDOW) no("bad_window", "a signature may be made for a day at most");
     if (!named) no("no_keyid", "the address form names its key");
-    if (!resolve) no("address_not_accepted", "this house does not look addresses up; the bare-key form works here");
-    const keys = await resolve(url, now);
-    for (const candidate of keys) if (await thumbprint(candidate) === named) { jwk = candidate; break; }
-    if (!jwk) no("key_not_listed", "that address does not list this key now");
-    id = identifierOf(url);
+    address = agentUrl(label, message, covers);
   } else {
-    if (!covered.has('"signature-key"')) no("key_not_covered", "the signature must cover signature-key");
+    if (!covers("signature-key")) no("key_not_covered", "the signature must cover signature-key");
     if (binds !== "request") no("too_loose", "the bare-key form covers @method, @target-uri and any body");
-    if (expires - created > WINDOW) no("bad_window", `a signature may live ${WINDOW} seconds at most`);
-    if (!nonce || nonce.length < 16) no("no_nonce", "the bare-key form needs a nonce of 16 characters or more");
-    const member = reader(headerOf(message.headers, "signature-key")).dictionary().get(label);
-    if (member?.type !== "token" || member.value !== "hwk") no("unsupported_scheme", "Symbolon 0.1 reads the hwk scheme");
+    if (expires - created > WINDOW) no("bad_window", `a signature may be made for ${WINDOW} seconds at most`);
+    if (!nonce || nonce.length < 16) no("no_nonce", "the bare-key form needs a nonce of 16 to 128 characters");
+    const member = dictionaryOf(message, "signature-key")?.get(label);
+    if (member?.type !== "token" || member.value !== "hwk") no("unsupported_key", "Symbolon 0.1 reads keys in the hwk form");
     const field = name => member.params.get(name)?.type === "string" ? member.params.get(name).value : undefined;
     if (field("alg") !== "Ed25519" || member.params.has("kid")) no("unsupported_key", 'an hwk key says alg="Ed25519" and carries no kid');
     jwk = { kty: field("kty"), crv: field("crv"), x: field("x") };
+    publicBytes(jwk);
+  }
+  const bytes = signatureBase(list, message);
+  if (covers("content-digest") && headerOf(message.headers, "content-digest") !== await digestOf(message.body))
+    no("wrong_body", "content-digest is not one sha-256 of the body that arrived");
+
+  if (byAddress) {
+    jwk = await resolve(address, now, named);
+    if (!jwk) no("key_not_listed", "that address doesn't list this key now");
   }
   const print = await thumbprint(jwk);
   if (named !== undefined && named !== print) no("wrong_keyid", "keyid is not the thumbprint of this key");
-  const key = await crypto.subtle.importKey("raw", publicBytes(jwk), SPKI_ED25519, false, ["verify"]);
-  if (!await crypto.subtle.verify(SPKI_ED25519, key, signature, bytes)) no("not_yours", "the signature does not match this key and this request");
-  return { label, form: byAddress ? "address" : "key", id: id ?? keyId(print), thumbprint: print, binds, created, expires, nonce: nonce ?? null };
+  const key = await crypto.subtle.importKey("raw", publicBytes(jwk), ED25519, false, ["verify"]);
+  if (!await crypto.subtle.verify(ED25519, key, signature, bytes)) no("not_yours", "the signature doesn't match this key and this request");
+  return { label, form: byAddress ? "address" : "key", id: address ? address.href : keyId(print), thumbprint: print, binds, created, expires, nonce: nonce ?? null };
 }
 
 // ── addresses ───────────────────────────────────────────────────────────────
 
-function agentUrl(label, message, covered) {
+function agentUrl(label, message, covers) {
   const value = headerOf(message.headers, "signature-agent");
-  if (value === null) no("no_address", "the address form carries Signature-Agent");
+  if (value === null) no("bad_address", "the address form carries Signature-Agent");
   let url;
   if (value.startsWith('"')) {                                 // the older form that deployed signers still send
-    if (!covered.has('"signature-agent"')) no("address_not_covered", "the signature must cover signature-agent");
+    if (!covers("signature-agent")) no("address_not_covered", "the signature must cover signature-agent");
+    if (value.length > 2048) no("too_much", "signature-agent is longer than 2048 characters");
     url = reader(value).item();
   } else {
-    if (!covered.has(`"signature-agent";key=${quote(label)}`)) no("address_not_covered", "the signature must cover its own signature-agent member");
-    url = reader(value).dictionary().get(label);
+    if (!covers("signature-agent", label)) no("address_not_covered", "the signature must cover its own signature-agent member");
+    url = dictionaryOf(message, "signature-agent").get(label);
   }
   if (url?.type !== "string" || url.params.size) no("bad_address", "an address is one plain https URL");
   return addressOf(url.value);
 }
 
-/** The URL to fetch. A bare origin means its well-known key list. */
+/** The one spelling of an address, which is also what it is fetched by. A bare origin means its well-known key list. */
 export function addressOf(value) {
   let url; try { url = new URL(value); } catch { no("bad_address", "not a URL"); }
-  if (url.protocol !== "https:" || url.username || url.password || url.hash) no("bad_address", "an address is https, with no login and no fragment");
-  if (url.pathname === "/" && !url.search) url.pathname = DIRECTORY_PATH;
+  if (url.protocol !== "https:" || url.username || url.password || url.hash || url.hostname.endsWith(".")) no("bad_address", "an address is https, with no login, fragment or final dot");
+  // Web Bot Auth drops the query from the name but not from the fetch, so two guests could share one name.
+  if (url.search || value.includes("?")) no("bad_address", "an address with a query is not used here");
+  url.pathname = url.pathname === "/" ? DIRECTORY_PATH
+    : url.pathname.replace(/%[0-9a-f]{2}/gi, code => { const c = String.fromCharCode(parseInt(code.slice(1), 16)); return /[A-Za-z0-9._~-]/.test(c) ? c : code.toUpperCase(); });
   return url;
 }
-const identifierOf = url => url.origin + url.pathname;
 
 /**
- * Fetches the keys an address publishes. `allow(url)` decides which addresses this house will
- * look up; the caller must supply it, because a guest chooses the URL and the house makes the request.
+ * Finds the key an address publishes. `allow` is a list of host names, or a function of the URL.
+ * A guest chooses the URL and the house makes the request, so prefer a list: names are checked here
+ * but not looked up in DNS, and a public name can point at a private machine.
  */
-export function resolver({ allow, fetch: get = fetch, milliseconds = 3000, maxBytes = 65536, maxKeys = 32, keep = 300 }) {
-  if (typeof allow !== "function") throw new TypeError("resolver needs allow(url)");
-  const cache = new Map();
-  return async function resolve(url, now) {
-    const host = url.hostname;
-    if (url.port || !host.includes(".") || /^[\d.]+$/.test(host) || host.startsWith("[") || /\.(local|localhost|internal|lan|home|arpa|test)\.?$/i.test(host) || !allow(url))
-      no("address_not_accepted", "this house does not look that address up; the bare-key form works here");
-    const held = cache.get(url.href);
-    if (held && held.until > now) return held.keys;
-    let body;
+export function resolver({ allow, fetch: get = fetch, milliseconds = 3000, maxBytes = 65536, maxKeys = 32, keep = 300, atOnce = 4 }) {
+  const allowed = Array.isArray(allow) ? url => allow.includes(url.hostname) : allow;
+  if (typeof allowed !== "function") throw new TypeError("resolver needs allow: a list of host names, or a function");
+  const inside = /(^|\.)(local|localhost|localdomain|internal|intranet|corp|private|lan|home|svc|arpa|test)$/i;
+  const cache = new Map(), asking = new Map();
+
+  async function ask(url, now) {
     try {
       const response = await get(url.href, { redirect: "manual", signal: AbortSignal.timeout(milliseconds), headers: { accept: `${DIRECTORY_TYPE}, application/json` } });
-      if (response.status !== 200) throw new Error(`status ${response.status}`);
-      body = await readUpTo(response, maxBytes);
-    } catch (cause) { no("address_unreachable", `could not read that address (${cause.message})`); }
-    let listed; try { listed = JSON.parse(body).keys; } catch { listed = null; }
-    if (!Array.isArray(listed) || listed.length > maxKeys) no("bad_address", "that address does not answer with a short list of keys");
-    const keys = listed.filter(k => {
-      if ((k?.nbf ?? 0) > now || (k?.exp ?? Infinity) <= now || (k?.use ?? "sig") !== "sig") return false;
-      try { publicBytes(k); return true; } catch { return false; }
-    }).map(({ kty, crv, x }) => ({ kty, crv, x }));
-    if (cache.size >= 256) cache.delete(cache.keys().next().value);
-    cache.set(url.href, { keys, until: now + keep });
-    return keys;
+      if (response.status !== 200) throw new Error("not 200");
+      const { keys } = JSON.parse(await readUpTo(response, maxBytes));
+      if (!Array.isArray(keys) || keys.length > maxKeys) throw new Error("not a short list of keys");
+      const good = new Map();
+      for (const k of keys) try {
+        if ((k.use ?? "sig") !== "sig") continue;
+        good.set(await thumbprint(k), { jwk: { kty: k.kty, crv: k.crv, x: k.x }, from: k.nbf ?? 0, until: k.exp ?? Infinity });
+      } catch { /* a key that isn't ours to read */ }
+      return { keys: good, at: now, until: now + keep };
+    } catch { return { keys: null, at: now, until: now + 60 }; }                    // why it failed stays here
+  }
+
+  return async function resolve(url, now, named) {
+    if (url.port || !url.hostname.includes(".") || /^[\d.]+$/.test(url.hostname) || url.hostname.startsWith("[") || inside.test(url.hostname) || !allowed(url))
+      no("address_not_accepted", "this house doesn't look that address up; the bare-key form works here");
+    const { href } = url;
+    let held = cache.get(href);
+    if (!held || held.until <= now || (held.keys && !held.keys.has(named) && held.at + 60 <= now)) {
+      if (!asking.has(href)) {
+        if (asking.size >= atOnce) no("busy", "too many addresses are being looked up; try again shortly");
+        asking.set(href, ask(url, now).finally(() => asking.delete(href)));
+      }
+      held = await asking.get(href);
+      if (cache.size >= 256) cache.delete(cache.keys().next().value);
+      cache.set(href, held);
+    }
+    if (!held.keys) no("address_unreachable", "that address didn't answer with a short list of keys");
+    const key = held.keys.get(named);
+    return key && key.from <= now && now < key.until ? key.jwk : null;
   };
 }
 async function readUpTo(response, limit) {

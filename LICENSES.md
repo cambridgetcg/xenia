@@ -61,6 +61,8 @@ The Observe implementation, tests, and private package metadata are software
 under MPL 2.0; its adjacent README and result schema remain CC BY-SA 4.0.
 Work Profile checker and test programs, type declarations, package metadata,
 and build configuration under `work/0.1/` are software under MPL 2.0.
+The `.mjs` files under `symbolon/0.1/` are software under MPL 2.0; its README and
+`vectors.json` are CC BY-SA 4.0.
 
 The full legal text is in [LICENSE-CODE](LICENSE-CODE). SPDX-tagged source files
 also identify this boundary directly.

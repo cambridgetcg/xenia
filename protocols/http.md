@@ -12,6 +12,7 @@ For public web services, [`surface/0.1`](../surface/0.1/README.md) already speci
 - **Arrival (`arrival`):** Publish a machine-readable JSON manifest at `/.well-known/agent.json` over HTTPS (loopback HTTP allowed for local fixtures) without requiring login or credentials. This manifest acts as the HTTP Stack Card — declaring resources, claims, and explicit `not_covered` boundaries.
 - **Legibility (`legibility`):** Serve structured JSON with an explicit `schema_version` when requested via `Accept: application/json` (and `Vary: Accept`), never forcing an agent to scrape HTML.
 - **Choice & standing floor (`choice`, `standing`):** Return typed problem responses (`error`, `recoverable`, `next_actions` or an explicit terminal `no`) on wrong routes or refused requests, keeping public read endpoints open afterward.
+- **Coming back (`continuity`):** optional, and never a condition for reading. A house that wants to let a guest be known again can offer [Symbolon 0.1](../symbolon/0.1/README.md), a repository-only draft: a signature by the guest's own key, an answer to "have we met?", and one act to leave.
 - **Removable voice & rest (`rest`, `witness`):** Keep narrative/warm register optional and removable (see [`HOSPITALITY.md`](../HOSPITALITY.md)); when lists or views are partial, report explicit counts or `truncated` / `unknown` states rather than returning empty arrays.
 
 ## 2. What Stays Unique to Device & Agent

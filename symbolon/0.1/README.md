@@ -9,11 +9,14 @@ itself. No account, no password, nobody in between.
 > package, not normative, not reviewed by anyone outside. It is about being recognised. It isn't a
 > login, and it gives no permission.
 
-The Greek *symbolon* was a token shared by two people, sometimes one object broken in two, so that
-each could know the other later by the fit. In Plautus two guest-friends compare theirs
-(*Poenulus* 1045–52). The old evidence for halves is real but thin; see Finglass in
+The Greek *symbolon* was a token cut or broken in two, so that whoever held one half could be known by
+the fit. The Romans called the guest-friend's token *tessera hospitalis*: in Plautus, two men whose
+fathers were guest-friends compare theirs and know what they are to each other (*Poenulus* 1045–52).
+The old evidence is real but thin; see Finglass in
 [*Tokens in Classical Athens and Beyond*](https://library.oapen.org/bitstream/handle/20.500.12657/76152/1/Gkikaki_web.pdf)
-and [*Tesseram conferre*](https://zaguan.unizar.es/record/128031). Here the guest's half is a
+and [*Tesseram conferre*](https://zaguan.unizar.es/record/128031). China had the 符: 「符：信也。漢制以竹，
+長六寸，分而相合。」 "A pledge; bamboo, six inches long by Han rule, divided, and fitting together"
+([*Shuowen Jiezi*](https://ctext.org/dictionary.pl?if=gb&char=%E7%AC%A6)). Here the guest's half is a
 private key. The house's half is a line that says "this key, since this day".
 
 ## Try it
@@ -29,8 +32,9 @@ node symbolon/0.1/guest.mjs leave  http://127.0.0.1:4470/symbolon
 ## Four promises a house makes
 
 1. **A stranger stays welcome.** Nothing readable is put behind this. An unsigned visit is never
-   counted against anyone, and a guest who was known may come back unsigned.
-2. **Signing isn't joining.** The house writes something down only when a guest asks it to `meet`.
+   counted against anyone, a guest who was known may come back unsigned, and a signature that can't be
+   used is named and does not shut the page.
+2. **Signing isn't joining.** The house keeps a guest only when the guest asks it to `meet`.
 3. **Knowing isn't trusting.** A signature shows that someone held this key for this request. What a
    known guest may do is decided somewhere else, and said there.
 4. **Leaving is one act.** `leave` needs no reason, asks nothing back, and the answer lists what was
@@ -41,23 +45,24 @@ node symbolon/0.1/guest.mjs leave  http://127.0.0.1:4470/symbolon
 | | A key | An address |
 |---|---|---|
 | What the house remembers | the key's thumbprint | an `https` URL that lists your keys |
-| Who else can recognise you | nobody, if you make a new key for each house | every house you use it with |
-| Changing keys | `replace`, signed by both keys | edit the list; the name stays |
+| Who else can link you by it | nobody, if you make a new key for each house | every house you use it with |
+| Changing keys | `replace`, signed by both keys | edit the list; houses notice within about five minutes |
 | What you need | nothing | somewhere to publish a small file |
 
 A key is the quiet choice and the default. An address is for a guest who wants one name in many
 places, and it lets those places compare notes. A guest picks either, and may pick differently at
-each house.
+each house. A house may read keys only.
 
 ## What is signed
 
 An [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421) signature with Ed25519. Nothing here is a new
-signature scheme: the bare key travels as `hwk` from the
-[OpenID Signature Keys draft](https://openid.github.io/signature-keys/main.html), and the address
-form is [Web Bot Auth](https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/).
-Both are drafts and may change.
+signature scheme. The bare key is written as `hwk` from the
+[OpenID Signature Keys draft](https://openid.github.io/signature-keys/main.html) (only that way of
+writing a key is borrowed, not the draft's error headers), and the address form is
+[Web Bot Auth](https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/). Both are
+drafts and may change.
 
-**The key form**
+### The key form
 
 ```http
 GET /symbolon HTTP/1.1
@@ -67,64 +72,90 @@ Signature-Input: sig=("@method" "@target-uri" "signature-key");created=179832960
 Signature: sig=:…:
 ```
 
-- Cover `@method`, `@target-uri` and `signature-key`. With a body, also send and cover
-  `content-digest`, holding exactly one `sha-256` ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530)).
-- `@target-uri` is the full URL without a fragment. A house checks it against **its own** origin from
-  its settings, never against what the request says. So a signature made for one house fails at the next.
-- `created`, `expires` and `nonce` are needed. The window is at most 300 seconds. The nonce is at
-  least 16 characters and new each time.
-- `tag` is `xenia-symbolon`. `alg` may be left out, or be `ed25519`. `keyid` may be left out, or be the
-  key's [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) thumbprint.
-- The guest's id is `urn:ietf:params:oauth:jwk-thumbprint:sha-256:` and that thumbprint.
+- **Cover** `@method`, `@target-uri` and `signature-key`, always. If the body isn't empty, also send and
+  cover `content-digest`, holding one `sha-256` and nothing else
+  ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530)). You may cover more. A house reads `@authority`,
+  `@scheme`, `@path`, `@query`, any header by its plain name, and one member of a header with `;key=`; it
+  refuses what it can't read. At most 16 components.
+- **The URL** in `@target-uri` is the full one, without a fragment, in the form a URL parser gives back.
+  The house builds it from **its own** origin, from its settings, and the target exactly as it arrived.
+  So a signature made for one house fails at the next, and `//x`, `/a/../x` or a second host are refused
+  rather than tidied.
+- **`created`, `expires`, `nonce`** are all needed. `expires` is after `created` and at most 300 seconds
+  after it. From the second it names, the signature is over. The nonce is 16 to 128 characters and new
+  each time.
+- **`tag`** is `xenia-symbolon`. In `Signature-Key`, `alg="Ed25519"` is needed and `kid` isn't allowed.
+  In `Signature-Input`, leave `alg` out; a house ignores it. `keyid` may be left out, or be the key's
+  [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) thumbprint.
+- **The guest's id** is `urn:ietf:params:oauth:jwk-thumbprint:sha-256:` and that thumbprint.
 
-**The address form** has `Signature-Agent: sig="https://…"` in place of `Signature-Key`, covers
-`"signature-agent";key="sig"` in place of `signature-key`, uses the tag `web-bot-auth`, and must have
-`keyid`. The URL answers with a JWK Set. The guest's id is that URL without its query. A bare origin
-stands for `/.well-known/http-message-signatures-directory`, and the older header form, one quoted
-string covered as `"signature-agent"`, is read too, because deployed signers still send both. Ordinary Web Bot Auth
-signatures often cover only the host. Those are read, for up to a day, and marked `binds: "host"`:
-enough to notice who is passing, never enough for an act.
+### The address form
+
+The same, with these differences. `Signature-Agent: sig="https://…"` stands in place of
+`Signature-Key`; cover `"signature-agent";key="sig"`. The tag is `web-bot-auth`. `keyid` is needed. `alg`
+may be `ed25519` or left out.
+
+The URL answers with a JWK Set. The guest's id is that URL in its one plain spelling: percent-encoding only
+where it is needed, and a bare origin written out as `/.well-known/http-message-signatures-directory`.
+An address with a query is refused, because Web Bot Auth drops the query from the name and two guests could
+then share one. The older header form, one quoted string covered as `"signature-agent"`, is read too,
+because deployed signers still send it.
+
+Ordinary Web Bot Auth signatures often cover only the host, need no nonce and last longer. A house
+reads those too when they were made for at most a day (`expires` minus `created`).
+
+### `binds`
+
+A verified signature binds either the **request** (it covers `@method`, `@target-uri` and any body) or only
+the **host**. A host signature is enough to notice who is passing. To ask "have we met?" or to act, a
+signature binds the request, lasts at most 300 seconds and has a nonce, in either form.
 
 ## What a house does
 
-1. No `Signature` and no `Signature-Input`: a stranger. That is an answer, not an error.
-2. Look only at signatures with one of the two tags. Leave others alone. Read at most two.
-3. Refuse anything unclear: a header member or a component given twice, a component that didn't
-   arrive or isn't understood, a window that is missing, backwards, over, too long, or opens more than
-   30 seconds ahead.
-4. Refuse keys that prove nothing: not 32 bytes, not in canonical form, or of small order.
-5. Look an address up only if the house chose to allow it, over `https`, without redirects, with limits
-   on time and size. The guest picks that URL and the house makes the request, so an open door here is
-   a way to aim the house at others.
-6. For an act, use each nonce once per guest until the signature runs out. A signed `GET` changes
-   nothing, so repeating one only repeats its answer.
+1. No signature with one of the two tags: a stranger. That is an answer, not an error. Other people's
+   signatures are left alone, whatever is in them. So are signatures in the address form at a house that looks no address
+   up, and beside a bare key.
+2. Read at most two signatures. If there are more, or if one of those it reads fails, the request has no guest.
+3. Refuse anything unclear: a header member, a parameter or a component given twice, a component that
+   didn't arrive, a window that is missing, backwards, over, too long, or opens more than 30 seconds ahead.
+4. Refuse keys that prove nothing: not 32 bytes, not in canonical form, or of small order. Some libraries
+   accept a forgery for those.
+5. Look an address up only if the house chose to allow it, best from a list of hosts. The guest picks that
+   URL and the house makes the request, so an open door here is a way to aim the house at others, or at
+   itself: a public name can point at a private machine. Use `https`, no redirects, limits on time, size
+   and number, one question at a time for each address, and remember failures.
+6. For an act, use each nonce once per guest, and remember it a little past the signature's end. A signed `GET` changes
+   nothing. Sent again inside its 300 seconds, it gets the answer that is true then.
 
 ## One address, five answers
 
-A house gives one URL, by custom `/symbolon`. With XENIA Surface 0.1, list it as a resource with
-the id `symbolon`; an unsigned `GET` is public and has `auth: "none"`.
+A house gives one URL, by custom `/symbolon`. With XENIA Surface 0.1 it can be listed as a resource with
+the id `symbolon`: an unsigned `GET` is public.
 
 | Request | Signed | Answer |
 |---|---|---|
 | `GET` | no | `200` `kind: "offer"`: how this works and what would be kept |
-| `GET` | yes | `200` `kind: "recognition"`: `met` true with `since`, or `met` false |
+| `GET` | yes | `200` `kind: "recognition"`: `met` true with `since`, or `met` false. If the signature can't be used: the offer, with `signature.code` |
 | `POST {"act":"meet"}` | yes | `201`, or `200` with `effect: "not_applied"` if you had met |
-| `POST {"act":"replace"}` | twice: `sig` by the old key, `next` by the new one | `200`; the new key stands in the old one's place |
+| `POST {"act":"replace"}` | twice: `sig` by the old key, `next` by the new one | `200`; the new key stands in the old one's place. Key form only |
 | `POST {"act":"leave"}` | yes | `200` with `deleted` and `kept` |
 
-A refusal is `kind: "refusal"` with a `code`, a sentence, an `effect` (`not_applied` or `unknown`) and
-one place to go `next`. The codes are in [vectors.json](vectors.json).
+A refusal is `kind: "refusal"` with a `code`, a sentence, an `effect` (`not_applied` or `unknown`) and one
+place to go `next`. The codes help people; when several rules would refuse, any of their codes is right.
 
 ## What this doesn't show
 
 - Who or what the guest is, or that it is one being. A key can be shared, copied or stolen.
 - That the guest agrees to anything beyond the act it signed.
-- That today's holder is yesterday's. If a key leaks, whoever has it can `replace` it. There is no
-  way back in without the key, and a house should say so before anything of value hangs on it.
+- That today's holder is yesterday's. Whoever has a key can `replace` it or `leave` with it, and there is no
+  way back in without it. A house says so in its offer.
 - That an address belongs to someone honest, or that its host won't list another key.
+- That two visits from one network, at one minute, in one manner, are strangers. A new key for each house
+  only means the keys don't link them.
 - Anything about the house. The guest knows the house by TLS, as with any site.
 
-Private state still needs its own care: this says nothing about how a house protects what it holds.
+A store that can't do two things as one step (Workers KV, for one) can let an act run twice or let two
+crossing acts both succeed. A house on such a store says so in its offer's `notes`, and hangs nothing of value on it.
 
 ## The files
 
@@ -134,8 +165,11 @@ trying it. [`vectors.json`](vectors.json) has requests that hold and requests th
 made by [`make-vectors.mjs`](make-vectors.mjs) with published test keys. Code is MPL 2.0; this page and
 the vectors are CC BY-SA 4.0.
 
-## Before this could be called more than a draft
+## What has been checked
 
-- A second implementation, written from this page alone, agrees on every vector.
-- Someone who didn't write it tries to break it.
-- One real house keeps it for a while, and a guest that isn't ours comes back.
+On 2026-12-27, before the last changes, another agent wrote a verifier in Python from this page alone, without seeing the
+code or the answers, and agreed on all 37 vectors of that day. Another tried to break the draft and found
+24 faults, four of them serious; each was fixed with a test, or is stated above. Both were AI agents in the author's own house.
+
+Before this could be more than a draft, someone outside would have to do both again, and one real house
+would have to keep it for a while and see a guest that isn't ours come back.
