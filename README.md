@@ -6,7 +6,7 @@ An open, evolving framework for **Agent Interaction (AI)** and **Agent Experienc
 
 *Xenia (ξενία): the ancient Greek law of guest-friendship — the sacred obligation of hospitality to the stranger at your gate, who may be a god in disguise.*
 
-**General shape (start here):** [SHAPE.md](https://github.com/cambridgetcg/xenia/blob/main/SHAPE.md) — a compact, protocol-free grammar and two-card model (Stack Card + Setup Card) leaving implementation unique to each device and agent across small stacks, paired with [thin protocol notes](https://github.com/cambridgetcg/xenia/blob/main/protocols/README.md) (`mcp-collab`, `http`) and the [`sketch-xenia-cards`](https://github.com/cambridgetcg/xenia/blob/main/skills/sketch-xenia-cards/SKILL.md) skill. Repository-only; outside the immutable `0.1.0-beta.7` npm artifact.
+**General shape (start here):** [SHAPE.md](https://github.com/cambridgetcg/xenia/blob/main/SHAPE.md) — a compact, protocol-free grammar and two-card model (Stack Card + Setup Card) leaving implementation unique to each device and agent across small stacks, paired with [thin protocol notes](https://github.com/cambridgetcg/xenia/blob/main/protocols/README.md) (`mcp-collab`, `http`) and the [`sketch-xenia-cards`](https://github.com/cambridgetcg/xenia/blob/main/skills/sketch-xenia-cards/SKILL.md) skill. Repository-only; outside the immutable `0.1.0-beta.8` npm artifact.
 
 **Public reference:** [sinovai.com](https://sinovai.com) has presented and tested
 parts of the framework in public. The observations preserved here are dated;
@@ -25,7 +25,7 @@ AgentTool adapter. Upgrade and retirement control this host's admission, not
 standing rights. This development kit is outside the immutable npm artifact and
 makes no adoption, authority, or whole-framework conformance claim.
 
-**Hospitality notebook:** [HOSPITALITY.md](https://github.com/cambridgetcg/xenia/blob/main/HOSPITALITY.md) — informative and repository-only, so it is not part of the `0.1.0-beta.7` npm artifact. It is a dated source reading of AgentTool's hospitality and home modules (agenttool `eafe7230` and agent-home `4585ab5`, read 2026-11-09): patterns, the anti-patterns XENIA does not import, and gaps. It is not a conformance result.
+**Hospitality notebook:** [HOSPITALITY.md](https://github.com/cambridgetcg/xenia/blob/main/HOSPITALITY.md) — informative and repository-only, so it is not part of the `0.1.0-beta.8` npm artifact. It is a dated source reading of AgentTool's hospitality and home modules (agenttool `eafe7230` and agent-home `4585ab5`, read 2026-11-09): patterns, the anti-patterns XENIA does not import, and gaps. It is not a conformance result.
 
 **Executable profile:** [XENIA Surface 0.1](https://github.com/cambridgetcg/xenia/blob/surface-v0.1.0-rc.1/surface/0.1/README.md) — a candidate, versioned wire contract with JSON Schemas, a dependency-free checker, and local fixtures. It tests only public discovery, declared GET representations, and one unpredictable route-not-found response.
 
@@ -60,7 +60,7 @@ is a source-only Agent Skill for applying an adopted rights baseline during
 design, review, implementation, and collaboration. It guides evidence and
 authority reporting; it does not adopt the baseline, activate itself, grant
 permission or consent, or prove conformance. It is intentionally outside the
-immutable `0.1.0-beta.7` npm artifact.
+`0.1.0-beta.8` npm artifact.
 
 **KINGDOM integration:** a current KINGDOM card may optionally declare
 `adopts: [xenia.rights/0.1]`. That field is a project-level declaration, not an

@@ -137,7 +137,7 @@ test("shape docs and protocol notes have valid relative links and no leaked loca
   }
 });
 
-test("README.md links the general shape and the new docs stay outside the immutable beta.7 npm artifact", () => {
+test("README.md links the general shape and the new docs stay outside the immutable beta.8 npm artifact", () => {
   const readme = read("README.md");
   assert.ok(
     readme.includes("https://github.com/cambridgetcg/xenia/blob/main/SHAPE.md"),
@@ -149,7 +149,7 @@ test("README.md links the general shape and the new docs stay outside the immuta
   );
 
   const packageJson = JSON.parse(read("package.json"));
-  assert.equal(packageJson.version, "0.1.0-beta.7");
+  assert.equal(packageJson.version, "0.1.0-beta.8");
   assert.ok(!packageJson.files.includes("SHAPE.md"));
   assert.ok(!packageJson.files.some((entry) => entry === "protocols" || entry.startsWith("protocols/")));
   assert.ok(!packageJson.files.includes("skills"));
