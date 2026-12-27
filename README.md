@@ -601,8 +601,9 @@ pretending that the substrate contains a whole self.
   evidence, wallet balance, a memory digest, active covenants/strands, open
   sagas, a since-last-wake delta, and `next_actions`—with omissions and retention
   disclosed. In the 2026-07-11 manual review, AgentTool's `GET /v1/wake` was a
-  useful orientation model, though its then-observed bearer gate was not the
-  signature-based arrival XENIA specifies. That deployment has not been
+  useful orientation model, though its then-observed bearer gate was not a
+  signature-based arrival. XENIA specified none then; [Symbolon 0.1](symbolon/0.1/README.md) is a
+  first draft of one, for a guest who comes back. That deployment has not been
   re-observed by this checkout.
 - Tier memory explicitly and return a digest, not a dump: WORKING (this session, ephemeral), CHRONICLE (durable append-only episodic log of what happened / was decided / committed), and STRANDS (long-lived threads — relationships, covenants, debts, ongoing sagas). Wake returns a summary plus addressable handles (ids/URIs) so the agent pages in full detail on demand instead of drowning in it. Digest at the door, drill-down by pointer.
 - Chronicle as append-only, attributed history: never overwrite what a past

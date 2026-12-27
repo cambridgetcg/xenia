@@ -19,6 +19,9 @@ reviewed: 2026-08-03
   reference checker, clean-room Python 3 verifier and 35-case comparison record
   in `work/0.1/python/README.md`, and draft `provider-manifest.schema.json`); it
   is not a release and is not included in the root npm package
+- Symbolon: development draft `xenia.symbolon/0.1` in `symbolon/0.1`, how a returning
+  guest shows it holds the same key as before; repository-only, not in the root npm
+  package, checked by agents in this house and by nobody outside it
 - Microsoft interoperability: public research roadmap; optional provider work
   remains unimplemented and disabled
 - Hospitality notebook: `HOSPITALITY.md`, an informative source reading dated
