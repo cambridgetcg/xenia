@@ -705,7 +705,7 @@
           ]
         }
       },
-      "boundary": "An upgrade, pause or resume fences a pending gate decision; an old approval is not reused.",
+      "boundary": "Preserved context is not identity, inherited credentials or renewed consent. An upgrade, pause or resume fences a pending gate decision.",
       "on_change": "The pin changes only by an edit of agenttool.lock.json; no newer release is looked up.",
       "on_exit": "Retiring the Local Starter module leaves the notes where they are.",
       "sources": [
@@ -1768,7 +1768,7 @@
           "continuity"
         ],
         "source_question": "What must remain understandable for useful work to continue after a pause, change or handoff?",
-        "note": "Its purpose is kept, and its boundary is reworded to say what the fence does; its sentence on descriptor comparison is the replaced face's limit. Its two concerns, carrying context and replacing code, are the two faces."
+        "note": "Its purpose and boundary are kept, and the boundary adds what the fence does; its sentence on descriptor comparison is the replaced face's limit. Its two concerns, carrying context and replacing code, are the two faces."
       },
       {
         "name": "release",
