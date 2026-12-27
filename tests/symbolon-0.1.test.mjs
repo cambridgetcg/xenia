@@ -27,10 +27,12 @@ for (const c of [...vectors.holds, ...vectors.refusals]) test(`vector ${c.name}`
 });
 test("vectors.json is what make-vectors.mjs writes", () => assert.equal(read("vectors.json"), written));
 test("RFC 8037 A.3 thumbprint", async () => assert.equal(await thumbprint(vectors.test_keys.second), "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k"));
-test("the small-order vector is a real forgery: a plain Ed25519 check lets it through", async () => {
-  const { headers } = vector("small-order-key").request, x = Buffer.from(headers["signature-key"].match(/x="([^"]+)"/)[1], "base64url");
-  const key = await crypto.subtle.importKey("raw", x, { name: "Ed25519" }, false, ["verify"]);
-  assert.equal(await crypto.subtle.verify({ name: "Ed25519" }, key, Buffer.from(headers.signature.slice(5, -1), "base64"), Buffer.from("any words at all")), true);
+test("the small-order vector is a real forgery: its equation holds for every message", () => {
+  // Ed25519 accepts when [S]B = R + [k]A. Here A and R are both the identity and S is 0, so k, which is all
+  // that depends on the message, drops out. Whether a library notices differs by library and version.
+  const { headers } = vector("small-order-key").request, identity = "01" + "00".repeat(31);
+  assert.equal(Buffer.from(headers["signature-key"].match(/x="([^"]+)"/)[1], "base64url").toString("hex"), identity);
+  assert.equal(Buffer.from(headers.signature.slice(5, -1), "base64").toString("hex"), identity + "00".repeat(32));
 });
 test("the page's worked example is the vector", () => {
   const { headers } = vector("visit").request, page = read("README.md");

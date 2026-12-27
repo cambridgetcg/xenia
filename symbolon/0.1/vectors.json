@@ -1066,7 +1066,7 @@
         }
       },
       "now": 1798329600,
-      "why": "this forgery passes a plain Ed25519 check",
+      "why": "the forgery fits every message, and some libraries let it pass",
       "expect": {
         "refused": "bad_key"
       }

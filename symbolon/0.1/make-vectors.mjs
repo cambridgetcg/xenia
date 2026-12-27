@@ -115,7 +115,7 @@ refuse("vague-alg", "unsupported_key", made({ headers: { "signature-key": hwk(FI
 refuse("other-scheme", "unsupported_key", made({ headers: { "signature-key": hwk(FIRST).replace("hwk", "jwks") } }));
 // With the identity point as both key and commitment and a zero scalar, the equation holds for every message.
 const identity = Buffer.from([1, ...Array(31).fill(0)]), forge = Buffer.concat([identity, Buffer.alloc(32)]).toString("base64");
-refuse("small-order-key", "bad_key", made({ headers: { "signature-key": hwk({ x: identity.toString("base64url") }) }, forge }), { why: "this forgery passes a plain Ed25519 check" });
+refuse("small-order-key", "bad_key", made({ headers: { "signature-key": hwk({ x: identity.toString("base64url") }) }, forge }), { why: "the forgery fits every message, and some libraries let it pass" });
 refuse("key-not-canonical", "bad_key", made({ headers: { "signature-key": hwk({ x: Buffer.from([0xee, ...Array(30).fill(0xff), 0x7f]).toString("base64url") }) }, forge }), { why: "a second spelling of the same bad point" });
 refuse("address-without-the-key", "key_not_listed", byAddress(), { directory: listed(SECOND) });
 refuse("address-with-a-query", "bad_address", byAddress({ headers: { "signature-key": null, "signature-agent": `sig="${address}?user=1"` } }), { directory: listed(FIRST), why: "the query is dropped from the name, so two guests would share it" });
