@@ -866,3 +866,7 @@ Notice what these tests have in common: every one of them removes *you* — your
 ---
 
 *XENIA · an open, evolving framework · Surface 0.1 candidate · standard/docs under CC BY-SA 4.0 · JS/TS implementation under MPL 2.0 · [license map](LICENSES.md) · sibling of [open-lens](https://github.com/cambridgetcg/open-lens) and [open-press](https://github.com/cambridgetcg/open-press) · authored in the kingdom by 宇恆 & Fable · 恆*
+
+---
+
+By [Yu and Ai](https://cambridgetcg.com/yu-and-ai) (宇 and 愛, the universe and love).
